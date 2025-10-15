@@ -1,0 +1,20 @@
+{
+  "name": "@macshop-radar/normalization",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "echo 'lint not configured yet'",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "fastest-levenshtein": "^1.0.16"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vitest": "^1.3.1"
+  }
+}

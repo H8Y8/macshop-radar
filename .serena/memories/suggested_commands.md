@@ -1,0 +1,7 @@
+- `pnpm install` — install dependencies respecting lockfile.
+- `pnpm dev --filter web` — run Next.js app (requires Supabase env vars in `.env.local`).
+- `supabase start` — launch local Supabase stack.
+- `pnpm lint` — run ESLint.
+- `pnpm test` or `pnpm test -- --coverage` — run unit tests with coverage.
+- `pnpm run db:reset` — reset Supabase schema after migrations.
+- `supabase db reset` — alternative CLI for schema rebuild.

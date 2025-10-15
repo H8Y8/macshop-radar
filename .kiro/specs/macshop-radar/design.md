@@ -8,6 +8,14 @@ MacShop Radar 是一個建構在 Supabase 和 Vercel 上的無伺服器網路應
 
 ## 架構
 
+### 技術棧版本（context7 驗證於 2025-10-02）
+
+- Next.js 15.1.8（Stable channel，來源：context7 `/vercel/next.js` 版本列表）
+- Supabase 平台 1.25.04（來源：context7 `/supabase/supabase` 版本列表）
+- Tailwind CSS v3 系列（來源：context7 `/websites/v3_tailwindcss` 文件）
+- Recharts 2.x 穩定分支（來源：context7 `/recharts/recharts` 發行與安裝指引）
+- Supabase CLI 使用 Homebrew 安裝最新穩定版（來源：context7 `/supabase/cli` README）
+
 ### 高階系統架構
 
 ```mermaid

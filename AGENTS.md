@@ -1,12 +1,13 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-- `.claude/agents/` contains department-focused agent briefs; keep filenames `department/role.md` and update `README.md` when you add or retire a brief.
+- `.claude/agents/` contains department-focused agent briefs; keep filenames `department/role.md`; update `README.md` when adding or retiring briefs.
 - `.kiro/specs/macshop-radar/` (design, requirements, tasks) is the planning source of truth; cite the requirement IDs in implementation notes and PRs.
-- The shipping app belongs under `apps/web/` (Next.js + TypeScript) with domain folders such as `listings/`, `stats/`, and `filters/`. Supabase Edge Functions and migrations should live in `supabase/functions/` and `supabase/migrations/`, while shared utilities can be promoted into a `packages/shared/` module.
+- Product UI references live in `mac_shop_radar_wireframes（首頁_型號詳情）.jsx`, a low-fidelity React wireframe for the home feed and model detail screens—mirror its information hierarchy before building hi-fi components.
+- The shipping app belongs under `apps/web/` (Next.js + TypeScript) with domain folders such as `listings/`, `stats/`, and `filters/`. Supabase Edge Functions and migrations reside in `supabase/functions/` and `supabase/migrations/`, while shared utilities should be promoted into `packages/shared/`.
 
 ## Build, Test, and Development Commands
-- `pnpm install` — install dependencies and respect the lockfile once the workspace is scaffolded.
+- `pnpm install` — install dependencies and respect the lockfile after scaffolding.
 - `pnpm dev --filter web` — run the Next.js app; requires Supabase env vars in `.env.local`.
 - `supabase start` — launch the local Postgres, auth, and storage stack for integration work.
 - `pnpm lint` and `pnpm test` — run ESLint and unit tests; both must pass before committing.

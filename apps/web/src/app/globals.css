@@ -1,0 +1,77 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+}
+
+/* Smooth theme transition */
+* {
+  @apply transition-colors duration-200;
+}
+
+/* Disable transitions on page load to prevent flash */
+html.theme-loading * {
+  transition: none !important;
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased;
+  @apply dark:bg-slate-950 dark:text-slate-100;
+}
+
+a {
+  @apply text-brand-600 underline-offset-4 transition hover:text-brand-700;
+  @apply dark:text-brand-400 dark:hover:text-brand-300;
+}
+
+/* Enhanced focus states for accessibility */
+@layer utilities {
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
+    @apply focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950;
+  }
+
+  .focus-ring-inset {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500;
+  }
+}
+
+/* Improved button and interactive element focus */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  @apply outline-none ring-2 ring-brand-500 ring-offset-2;
+  @apply ring-offset-white dark:ring-offset-slate-950;
+}
+
+/* Form elements focus */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  @apply outline-none ring-2 ring-brand-500 border-brand-500;
+}
+
+/* Skip to content link for accessibility */
+.skip-to-content {
+  @apply sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-2xl focus:bg-brand-500 focus:px-6 focus:py-3 focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white;
+}
+
+/* Smooth scrolling */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Respect user's motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

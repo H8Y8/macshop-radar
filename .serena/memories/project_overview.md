@@ -1,0 +1,3 @@
+- Purpose: Build MacShop Radar, a Next.js + Supabase app surfacing parsed PTT MacShop listings with stats, trends, filters, and Gemini-assisted parsing (spec source in `.kiro/specs/macshop-radar/`).
+- Key docs: `.kiro/specs/macshop-radar/` for requirements/tasks, `.claude/agents/` for department briefs, `mac_shop_radar_wireframes（首頁_型號詳情）.jsx` for UI hierarchy, and `mac_shop_radar_summary_brd_prd（最終版_v_1_）.md` for product summary.
+- Structure expectations: shipping app under `apps/web/` (Next.js+TS) with domain folders (`listings/`, `stats/`, `filters/`), shared code in `packages/shared/`, and Supabase Edge Functions/migrations under `supabase/`.

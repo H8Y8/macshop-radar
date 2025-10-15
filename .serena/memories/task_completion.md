@@ -1,0 +1,4 @@
+- Before commit: ensure `pnpm lint` and `pnpm test -- --coverage` pass (target ≥80% for parsing/stat modules).
+- Document new migrations, env vars, Supabase CLI steps, rollback plans in PRs; reference `.kiro/specs/macshop-radar/tasks.md` IDs and touched surfaces.
+- Provide screenshots or sample API payloads for user-facing changes; note manual cron/Edge Function checks.
+- Use Conventional Commits and squash fixups before merge.

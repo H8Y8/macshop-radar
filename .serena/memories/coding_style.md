@@ -1,0 +1,5 @@
+- TypeScript/TSX using 2-space indent, Prettier defaults, ESLint `next/core-web-vitals`.
+- Components PascalCase; hooks camelCase with `use` prefix; domain types in `apps/web/src/types/` suffixed `Dto` or `Schema`.
+- SQL identifiers snake_case; migrations named `YYYYMMDDHHMM__description.sql`.
+- Env vars uppercase snake case documented in `.env.example`; agent briefs lower-case hyphenated filenames with README cross-links.
+- UI should mirror wireframe hierarchy and ensure WCAG accessibility, responsive/mobile-first, colorblind-friendly, ≤2.5s LCP.
