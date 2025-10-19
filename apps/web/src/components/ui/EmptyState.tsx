@@ -34,7 +34,7 @@ export function EmptyState({
   return (
     <div
       className={clsx(
-        'flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white/80 py-12 px-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900/40',
+        'flex flex-col items-center justify-center rounded-lg border border-slate-200 bg-white/80 py-12 px-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900/40',
         className
       )}
     >
@@ -51,7 +51,7 @@ export function EmptyState({
       {action && (
         <button
           onClick={action.onClick}
-          className="mt-6 rounded-2xl bg-brand-100 px-5 py-2.5 text-sm font-semibold text-brand-700 transition-all hover:bg-brand-200 hover:text-brand-800 dark:bg-brand-500/10 dark:text-brand-400 dark:hover:bg-brand-500/20 dark:hover:text-brand-300"
+          className="mt-6 rounded-md bg-brand-100 px-5 py-2.5 text-sm font-semibold text-brand-700 transition-all hover:bg-brand-200 hover:text-brand-800 dark:bg-brand-500/10 dark:text-brand-400 dark:hover:bg-brand-500/20 dark:hover:text-brand-300"
         >
           {action.label}
         </button>

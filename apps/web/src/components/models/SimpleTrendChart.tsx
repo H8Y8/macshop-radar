@@ -172,7 +172,7 @@ export default function SimpleTrendChart({
   if (!data || data.length === 0) {
     return (
       <div
-        className="flex items-center justify-center text-slate-400 rounded-3xl border border-slate-800 bg-slate-900/40"
+        className="flex items-center justify-center text-slate-400 rounded-lg border border-slate-800 bg-slate-900/40"
         style={{ height: chartHeight }}
       >
         無趨勢資料
@@ -268,7 +268,7 @@ export default function SimpleTrendChart({
       </div>
 
       {/* Chart */}
-      <div className="rounded-3xl border border-white/5 bg-slate-900/40 p-4">
+      <div className="rounded-lg border border-white/5 bg-slate-900/40 p-4">
         <ResponsiveContainer width="100%" height={chartHeight}>
           <LineChart
             data={data}
@@ -354,19 +354,19 @@ export default function SimpleTrendChart({
           <div className="text-center flex-1">
             <div className="text-xs text-slate-500">最低價</div>
             <div className="text-sm font-semibold text-emerald-400">
-              ${formatPrice(trendAnalysis.minPrice)}
+              {formatPrice(trendAnalysis.minPrice)}
             </div>
           </div>
           <div className="text-center flex-1 border-x border-slate-800">
             <div className="text-xs text-slate-500">平均價</div>
             <div className="text-sm font-semibold text-blue-400">
-              ${formatPrice(trendAnalysis.average)}
+              {formatPrice(trendAnalysis.average)}
             </div>
           </div>
           <div className="text-center flex-1">
             <div className="text-xs text-slate-500">最高價</div>
             <div className="text-sm font-semibold text-rose-400">
-              ${formatPrice(trendAnalysis.maxPrice)}
+              {formatPrice(trendAnalysis.maxPrice)}
             </div>
           </div>
         </div>

@@ -63,7 +63,7 @@ export function AvatarSkeleton({ size = 40 }: { size?: number }) {
 
 export function CardSkeleton({ className }: { className?: string }) {
   return (
-    <div className={clsx('rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/40', className)}>
+    <div className={clsx('rounded-md border border-slate-200 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/40', className)}>
       <div className="flex items-start gap-3">
         <AvatarSkeleton size={48} />
         <div className="flex-1 space-y-2">
@@ -92,7 +92,7 @@ export function TableRowSkeleton({ columns = 7 }: { columns?: number }) {
 
 export function StatsCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white/80 p-6 text-center backdrop-blur-sm dark:border-white/10 dark:bg-slate-900/60">
+    <div className="rounded-md border border-slate-200 bg-white/80 p-6 text-center backdrop-blur-sm dark:border-white/10 dark:bg-slate-900/60">
       <Skeleton variant="text" height={14} className="mx-auto mb-2 w-24" />
       <Skeleton variant="text" height={32} className="mx-auto w-16" />
       <Skeleton variant="text" height={12} className="mx-auto mt-2 w-20" />

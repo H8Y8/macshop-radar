@@ -4,25 +4,15 @@ import { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import type { ListingPreview } from "@/types/listings";
+import type { ModelStats, CapacityVariant, MacVariant, ModelWithCapacities, ModelWithMacVariants } from "@/types/model";
 import { ChartContainer } from "@/components/charts";
 import SimplePriceOverview from "./SimplePriceOverview";
 import SimpleTrendChart, { type TrendDataPoint } from "./SimpleTrendChart";
-
-interface ModelStats {
-  median: number;
-  p25: number;
-  p75: number;
-  min: number;
-  max: number;
-  sampleSize: number;
-  updatedAt: string;
-}
+import { CapacitySelector } from "./CapacitySelector";
 
 interface ModelDetailClientProps {
-  normalizedKey: string;
-  modelName: string;
-  saleStats: ModelStats | null;
-  wantedStats: ModelStats | null;
+  modelData: ModelWithCapacities | ModelWithMacVariants;
+  initialVariant: CapacityVariant | MacVariant;
   initialSaleListings: ListingPreview[];
   initialWantedListings: ListingPreview[];
 }
@@ -30,6 +20,8 @@ interface ModelDetailClientProps {
 type Intent = "sale" | "wanted";
 type TimeRange = 90 | 180 | 365;
 type TrendRange = "30d" | "90d" | "180d" | "365d";
+type SortField = "time" | "price" | "capacity" | "deviation";
+type SortOrder = "asc" | "desc";
 
 const intents: { label: string; value: Intent }[] = [
   { label: "販售行情", value: "sale" },
@@ -43,16 +35,17 @@ const timeRanges: { label: string; value: TimeRange; hours: number; trendRange: 
 ];
 
 export function ModelDetailClient({
-  normalizedKey,
-  modelName,
-  saleStats,
-  wantedStats,
+  modelData,
+  initialVariant,
   initialSaleListings,
   initialWantedListings
 }: ModelDetailClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const observerTarget = useRef<HTMLDivElement>(null);
+
+  // Capacity/variant selection state
+  const [selectedVariant, setSelectedVariant] = useState<CapacityVariant | MacVariant>(initialVariant);
 
   // Initialize state from URL params or defaults
   const [activeIntent, setActiveIntent] = useState<Intent>(
@@ -80,30 +73,112 @@ export function ModelDetailClient({
   );
   const [hasMoreListings, setHasMoreListings] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [listingsOffset, setListingsOffset] = useState(10); // Initial listings already loaded
-
-  const stats = useMemo(
-    () => activeIntent === "sale" ? saleStats : wantedStats,
-    [activeIntent, saleStats, wantedStats]
+  const [nextCursor, setNextCursor] = useState<string | undefined>(
+    (activeIntent === "sale" ? initialSaleListings : initialWantedListings).length > 0
+      ? (activeIntent === "sale" ? initialSaleListings : initialWantedListings)[
+          (activeIntent === "sale" ? initialSaleListings : initialWantedListings).length - 1
+        ].postTimeIso
+      : undefined
   );
 
+  // Loading state for capacity switching
+  const [isSwitchingCapacity, setIsSwitchingCapacity] = useState(false);
+
+  // Sorting state
+  const [sortField, setSortField] = useState<SortField>("time");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("desc");
+
+  const stats = useMemo(
+    () => activeIntent === "sale" ? selectedVariant.saleStats : selectedVariant.wantedStats,
+    [activeIntent, selectedVariant]
+  );
+
+  // Sort listings based on current sort field and order
+  const sortedListings = useMemo(() => {
+    const sorted = [...listings];
+
+    sorted.sort((a, b) => {
+      let compareValue = 0;
+
+      switch (sortField) {
+        case "time":
+          compareValue = new Date(a.postTimeIso).getTime() - new Date(b.postTimeIso).getTime();
+          break;
+        case "price":
+          compareValue = a.priceTwd - b.priceTwd;
+          break;
+        case "capacity":
+          compareValue = (a.capacity || 0) - (b.capacity || 0);
+          break;
+        case "deviation":
+          if (!stats) {
+            compareValue = 0;
+          } else {
+            const deviationA = (a.priceTwd - stats.median) / stats.median;
+            const deviationB = (b.priceTwd - stats.median) / stats.median;
+            compareValue = deviationA - deviationB;
+          }
+          break;
+      }
+
+      return sortOrder === "asc" ? compareValue : -compareValue;
+    });
+
+    return sorted;
+  }, [listings, sortField, sortOrder, stats]);
+
+  // Handle sort field change
+  const handleSortChange = useCallback((field: SortField) => {
+    if (sortField === field) {
+      // Toggle order if same field
+      setSortOrder(prev => prev === "asc" ? "desc" : "asc");
+    } else {
+      // Set new field with default order
+      setSortField(field);
+      setSortOrder(field === "time" ? "desc" : "asc");
+    }
+  }, [sortField]);
+
   // Update URL when state changes
-  const updateURL = useCallback((intent: Intent, range: TimeRange) => {
+  const updateURL = useCallback((intent: Intent, range: TimeRange, capacity?: string) => {
     const params = new URLSearchParams();
     params.set("intent", intent);
     params.set("range", range.toString());
+    if (capacity) {
+      params.set("capacity", capacity);
+    }
     router.push(`?${params.toString()}`, { scroll: false });
   }, [router]);
 
+  // Handle capacity/variant selection
+  const handleVariantSelect = useCallback((normalizedKey: string) => {
+    const newVariant = modelData.variants.find(v => v.normalizedKey === normalizedKey);
+    if (!newVariant || newVariant.normalizedKey === selectedVariant.normalizedKey) {
+      return;
+    }
+
+    // Show loading state
+    setIsSwitchingCapacity(true);
+
+    // Update selected variant (this will trigger the useEffect to fetch new listings)
+    setSelectedVariant(newVariant);
+
+    // Update URL with new capacity
+    updateURL(activeIntent, timeRange, normalizedKey);
+
+    // Note: The useEffect will turn off isSwitchingCapacity after listings are fetched
+  }, [modelData.variants, selectedVariant, activeIntent, timeRange, updateURL]);
+
   // Fetch more listings for infinite scroll
   const fetchMoreListings = useCallback(async () => {
-    if (isLoadingMore || !hasMoreListings) return;
+    if (isLoadingMore || !hasMoreListings || !nextCursor) return;
 
     setIsLoadingMore(true);
     try {
       const currentTimeRange = timeRanges.find(r => r.value === timeRange);
+      const cursorParam = nextCursor ? `&cursor=${encodeURIComponent(nextCursor)}` : "";
       const response = await fetch(
-        `/api/latest?intent=${activeIntent}&limit=20&offset=${listingsOffset}&timeframeHours=${currentTimeRange?.hours || 2160}&normalizedKey=${encodeURIComponent(normalizedKey)}`
+        `/api/latest?intent=${activeIntent}&limit=20${cursorParam}&timeframeHours=${currentTimeRange?.hours || 2160}&normalizedKey=${encodeURIComponent(selectedVariant.normalizedKey)}`
       );
 
       if (!response.ok) {
@@ -115,24 +190,54 @@ export function ModelDetailClient({
 
       if (newListings.length === 0) {
         setHasMoreListings(false);
+        setNextCursor(undefined);
       } else {
         setListings(prev => [...prev, ...newListings]);
-        setListingsOffset(prev => prev + newListings.length);
+        const lastListing = newListings[newListings.length - 1];
+        setNextCursor(lastListing?.postTimeIso);
+
+        if (newListings.length < 20) {
+          setHasMoreListings(false);
+        }
       }
     } catch (error) {
       console.error("Error fetching more listings:", error);
     } finally {
       setIsLoadingMore(false);
     }
-  }, [isLoadingMore, hasMoreListings, listingsOffset, timeRange, activeIntent, normalizedKey]);
+  }, [isLoadingMore, hasMoreListings, nextCursor, timeRange, activeIntent, selectedVariant.normalizedKey]);
 
-  // Reset listings when intent or time range changes
+  // Fetch new listings when intent or time range changes (for current variant)
   useEffect(() => {
-    const resetListings = activeIntent === "sale" ? initialSaleListings : initialWantedListings;
-    setListings(resetListings);
-    setListingsOffset(10);
-    setHasMoreListings(true);
-  }, [activeIntent, timeRange, initialSaleListings, initialWantedListings]);
+    const fetchListingsForCurrentVariant = async () => {
+      try {
+        const currentTimeRange = timeRanges.find(r => r.value === timeRange);
+        const response = await fetch(
+          `/api/latest?intent=${activeIntent}&limit=10&timeframeHours=${currentTimeRange?.hours || 2160}&normalizedKey=${encodeURIComponent(selectedVariant.normalizedKey)}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch listings");
+        }
+
+        const result = await response.json();
+        const newListings = result.listings || [];
+        setListings(newListings);
+        setNextCursor(newListings.length > 0 ? newListings[newListings.length - 1].postTimeIso : undefined);
+        setHasMoreListings(true);
+      } catch (error) {
+        console.error("Error fetching listings:", error);
+        // Fallback to initial listings if fetch fails
+        const fallbackListings = activeIntent === "sale" ? initialSaleListings : initialWantedListings;
+        setListings(fallbackListings);
+      } finally {
+        // Turn off loading state after listings are fetched
+        setIsSwitchingCapacity(false);
+      }
+    };
+
+    fetchListingsForCurrentVariant();
+  }, [activeIntent, timeRange, selectedVariant.normalizedKey, initialSaleListings, initialWantedListings]);
 
   // Infinite scroll observer
   useEffect(() => {
@@ -157,7 +262,7 @@ export function ModelDetailClient({
     };
   }, [fetchMoreListings, isLoadingMore, hasMoreListings]);
 
-  // Fetch trend data when intent or time range changes
+  // Fetch trend data when intent, time range, or capacity changes
   useEffect(() => {
     const fetchTrendData = async () => {
       setIsTrendLoading(true);
@@ -166,7 +271,7 @@ export function ModelDetailClient({
       try {
         const currentTrendRange = timeRanges.find(r => r.value === timeRange)?.trendRange || "90d";
         const response = await fetch(
-          `/api/trend?key=${encodeURIComponent(normalizedKey)}&intent=${activeIntent}&range=${currentTrendRange}`
+          `/api/trend?key=${encodeURIComponent(selectedVariant.normalizedKey)}&intent=${activeIntent}&range=${currentTrendRange}`
         );
 
         if (!response.ok) {
@@ -189,17 +294,17 @@ export function ModelDetailClient({
     };
 
     fetchTrendData();
-  }, [normalizedKey, activeIntent, timeRange]);
+  }, [selectedVariant.normalizedKey, activeIntent, timeRange]);
 
   const handleIntentChange = useCallback((newIntent: Intent) => {
     setActiveIntent(newIntent);
-    updateURL(newIntent, timeRange);
-  }, [timeRange, updateURL]);
+    updateURL(newIntent, timeRange, selectedVariant.normalizedKey);
+  }, [timeRange, selectedVariant.normalizedKey, updateURL]);
 
   const handleTimeRangeChange = useCallback((newRange: TimeRange) => {
     setTimeRange(newRange);
-    updateURL(activeIntent, newRange);
-  }, [activeIntent, updateURL]);
+    updateURL(activeIntent, newRange, selectedVariant.normalizedKey);
+  }, [activeIntent, selectedVariant.normalizedKey, updateURL]);
 
   return (
     <div className="min-h-screen bg-slate-950">
@@ -219,12 +324,32 @@ export function ModelDetailClient({
 
       <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-16 pt-8">
         {/* Model Header */}
-        <section className="rounded-3xl border border-white/5 bg-gradient-to-br from-slate-900 to-slate-950 p-8">
-          <h1 className="text-4xl font-bold text-white mb-2">{modelName}</h1>
+        <section className="rounded-lg border border-slate-800 bg-slate-900 p-8">
+          <h1 className="text-4xl font-bold text-white mb-2">{modelData.displayName}</h1>
           <p className="text-sm text-slate-500">
-            {normalizedKey}
+            {modelData.category} · {modelData.variants.length} 個規格選項
           </p>
         </section>
+
+        {/* Capacity Selector */}
+        {modelData.variants.length > 1 && (
+          <CapacitySelector
+            variants={modelData.variants}
+            selectedKey={selectedVariant.normalizedKey}
+            onSelect={handleVariantSelect}
+            activeIntent={activeIntent}
+          />
+        )}
+
+        {/* Loading overlay for capacity switching */}
+        {isSwitchingCapacity && (
+          <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-8 text-center">
+            <div className="flex items-center justify-center gap-3">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
+              <span className="text-slate-400">切換規格中...</span>
+            </div>
+          </div>
+        )}
 
         {/* Intent & Time Range Selector */}
         <section className="flex flex-wrap items-center justify-between gap-4">
@@ -234,9 +359,9 @@ export function ModelDetailClient({
                 key={intent.value}
                 type="button"
                 className={clsx(
-                  "rounded-2xl px-6 py-3 text-sm font-semibold transition-all",
+                  "rounded px-6 py-3 text-sm font-semibold transition-colors",
                   activeIntent === intent.value
-                    ? "bg-white text-slate-900 shadow-lg shadow-white/20"
+                    ? "bg-white text-slate-900 shadow-sm"
                     : "border border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white"
                 )}
                 onClick={() => handleIntentChange(intent.value)}
@@ -252,7 +377,7 @@ export function ModelDetailClient({
                 key={range.value}
                 type="button"
                 className={clsx(
-                  "rounded-2xl px-4 py-2 text-sm font-medium transition-all",
+                  "rounded px-4 py-2 text-sm font-medium transition-colors",
                   timeRange === range.value
                     ? "bg-brand-500/20 text-brand-300 ring-1 ring-brand-500/30"
                     : "text-slate-400 hover:text-slate-300 hover:bg-slate-800/50"
@@ -266,7 +391,7 @@ export function ModelDetailClient({
         </section>
 
         {/* Price Overview - New Simplified Design */}
-        {stats ? (
+        {!isSwitchingCapacity && stats ? (
           <section>
             <SimplePriceOverview
               min={stats.min}
@@ -277,71 +402,73 @@ export function ModelDetailClient({
               sampleSize={stats.sampleSize}
             />
           </section>
-        ) : (
-          <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-12 text-center">
+        ) : !isSwitchingCapacity ? (
+          <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-12 text-center">
             <div className="text-slate-500 text-lg mb-2">目前沒有數據</div>
             <p className="text-sm text-slate-600">
               最近 14 天沒有 {activeIntent === "sale" ? "販售" : "徵求"} 記錄
             </p>
           </div>
-        )}
+        ) : null}
 
         {/* Trend Chart - New Simplified Design */}
-        <section>
-          <div className="mb-4">
-            <h2 className="text-2xl font-bold text-white mb-2">價格走勢</h2>
-            <p className="text-sm text-slate-400">
-              過去 {timeRange} 天的 {activeIntent === "sale" ? "販售" : "徵求"} 價格變化
-            </p>
-          </div>
-
-          {isTrendLoading ? (
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-12 text-center">
-              <div className="flex items-center justify-center gap-3">
-                <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
-                <span className="text-slate-400">載入趨勢資料中...</span>
-              </div>
-            </div>
-          ) : trendError ? (
-            <div className="rounded-3xl border border-rose-500/20 bg-rose-500/5 p-12 text-center">
-              <div className="text-rose-400 text-lg mb-2">載入失敗</div>
-              <p className="text-sm text-slate-400 mb-4">{trendError}</p>
-              <button
-                onClick={() => {
-                  const currentTrendRange = timeRanges.find(r => r.value === timeRange)?.trendRange || "90d";
-                  setIsTrendLoading(true);
-                  setTrendError(null);
-                  fetch(`/api/trend?key=${encodeURIComponent(normalizedKey)}&intent=${activeIntent}&range=${currentTrendRange}`)
-                    .then(res => res.json())
-                    .then(result => {
-                      setTrendData(result.series?.data || []);
-                      setTrendError(null);
-                    })
-                    .catch(err => setTrendError(err.message))
-                    .finally(() => setIsTrendLoading(false));
-                }}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-700"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                重試
-              </button>
-            </div>
-          ) : trendData.length > 0 ? (
-            <SimpleTrendChart data={trendData} />
-          ) : (
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-12 text-center">
-              <div className="text-slate-500 text-lg mb-2">無趨勢資料</div>
-              <p className="text-sm text-slate-600">
-                過去 {timeRange} 天沒有足夠的資料來顯示趨勢
+        {!isSwitchingCapacity && (
+          <section>
+            <div className="mb-4">
+              <h2 className="text-2xl font-bold text-white mb-2">價格走勢</h2>
+              <p className="text-sm text-slate-400">
+                過去 {timeRange} 天的 {activeIntent === "sale" ? "販售" : "徵求"} 價格變化
               </p>
             </div>
-          )}
-        </section>
+
+            {isTrendLoading ? (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-12 text-center">
+                <div className="flex items-center justify-center gap-3">
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
+                  <span className="text-slate-400">載入趨勢資料中...</span>
+                </div>
+              </div>
+            ) : trendError ? (
+              <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-12 text-center">
+                <div className="text-rose-400 text-lg mb-2">載入失敗</div>
+                <p className="text-sm text-slate-400 mb-4">{trendError}</p>
+                <button
+                  onClick={() => {
+                    const currentTrendRange = timeRanges.find(r => r.value === timeRange)?.trendRange || "90d";
+                    setIsTrendLoading(true);
+                    setTrendError(null);
+                    fetch(`/api/trend?key=${encodeURIComponent(selectedVariant.normalizedKey)}&intent=${activeIntent}&range=${currentTrendRange}`)
+                      .then(res => res.json())
+                      .then(result => {
+                        setTrendData(result.series?.data || []);
+                        setTrendError(null);
+                      })
+                      .catch(err => setTrendError(err.message))
+                      .finally(() => setIsTrendLoading(false));
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-slate-700"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  重試
+                </button>
+              </div>
+            ) : trendData.length > 0 ? (
+              <SimpleTrendChart data={trendData} />
+            ) : (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-12 text-center">
+                <div className="text-slate-500 text-lg mb-2">無趨勢資料</div>
+                <p className="text-sm text-slate-600">
+                  過去 {timeRange} 天沒有足夠的資料來顯示趨勢
+                </p>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Last Updated Info */}
-        {stats && (
+        {!isSwitchingCapacity && stats && (
           <div className="flex justify-end">
             <div className="text-xs text-slate-500">
               統計更新於 {new Date(stats.updatedAt).toLocaleString("zh-TW")}
@@ -350,72 +477,101 @@ export function ModelDetailClient({
         )}
 
         {/* Listings Section */}
-        <section className="space-y-4">
-          <div>
-            <h2 className="text-2xl font-bold text-white mb-2">
-              最新貼文
-            </h2>
-            <p className="text-sm text-slate-400">
-              過去 {timeRange} 天 · 共 {listings.length} 筆
-            </p>
-          </div>
-
-          {listings.length > 0 ? (
-            <>
-              {/* Desktop table view */}
-              <div className="hidden overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/40 md:block">
-                <table className="min-w-full divide-y divide-slate-800 text-left">
-                  <thead className="bg-slate-900/60 text-xs uppercase tracking-wide text-slate-400">
-                    <tr>
-                      <th className="px-4 py-3">容量/規格</th>
-                      <th className="px-4 py-3">顏色</th>
-                      <th className="px-4 py-3 text-right">價格</th>
-                      <th className="px-4 py-3 text-right">價格判斷</th>
-                      <th className="px-4 py-3">交易方式</th>
-                      <th className="px-4 py-3 text-right">發布時間</th>
-                      <th className="px-4 py-3"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-900 text-sm">
-                    {listings.map((listing, index) => (
-                      <ListingRow key={`${activeIntent}-${listing.id}-${index}`} listing={listing} stats={stats} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Mobile card view */}
-              <div className="space-y-3 md:hidden">
-                {listings.map((listing, index) => (
-                  <ListingCard key={`${activeIntent}-${listing.id}-${index}`} listing={listing} stats={stats} />
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="rounded-3xl border border-slate-800 bg-slate-900/40 py-12 text-center">
-              <p className="text-slate-400">過去 {timeRange} 天沒有符合的貼文</p>
+        {!isSwitchingCapacity && (
+          <section className="space-y-4">
+            <div>
+              <h2 className="text-2xl font-bold text-white mb-2">
+                最新貼文
+              </h2>
+              <p className="text-sm text-slate-400">
+                過去 {timeRange} 天 · 共 {listings.length} 筆
+              </p>
             </div>
-          )}
 
-          {/* Infinite scroll loading indicator */}
-          {listings.length > 0 && hasMoreListings && (
-            <div ref={observerTarget} className="flex justify-center py-8">
-              {isLoadingMore && (
-                <div className="flex items-center gap-2 text-sm text-slate-400">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
-                  <span>載入更多...</span>
+            {listings.length > 0 ? (
+              <>
+                {/* Desktop table view */}
+                <div className="hidden overflow-hidden rounded-lg border border-slate-800 bg-slate-900/40 md:block">
+                  <table className="min-w-full divide-y divide-slate-800 text-left">
+                    <thead className="bg-slate-900/60 text-xs uppercase tracking-wide text-slate-400">
+                      <tr>
+                        <SortableHeader
+                          field="capacity"
+                          label="容量/規格"
+                          currentField={sortField}
+                          currentOrder={sortOrder}
+                          onClick={() => handleSortChange("capacity")}
+                          align="left"
+                        />
+                        <th className="px-4 py-3">顏色</th>
+                        <SortableHeader
+                          field="price"
+                          label="價格"
+                          currentField={sortField}
+                          currentOrder={sortOrder}
+                          onClick={() => handleSortChange("price")}
+                          align="right"
+                        />
+                        <SortableHeader
+                          field="deviation"
+                          label="價格判斷"
+                          currentField={sortField}
+                          currentOrder={sortOrder}
+                          onClick={() => handleSortChange("deviation")}
+                          align="right"
+                        />
+                        <th className="px-4 py-3">交易方式</th>
+                        <SortableHeader
+                          field="time"
+                          label="發布時間"
+                          currentField={sortField}
+                          currentOrder={sortOrder}
+                          onClick={() => handleSortChange("time")}
+                          align="right"
+                        />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-900 text-sm">
+                      {sortedListings.map((listing, index) => (
+                        <ListingRow key={`${activeIntent}-${listing.id}-${index}`} listing={listing} stats={stats} />
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              )}
-            </div>
-          )}
 
-          {/* End of results message */}
-          {listings.length > 0 && !hasMoreListings && (
-            <div className="py-8 text-center text-sm text-slate-500">
-              已顯示所有結果（共 {listings.length} 筆）
-            </div>
-          )}
-        </section>
+                {/* Mobile card view */}
+                <div className="space-y-3 md:hidden">
+                  {sortedListings.map((listing, index) => (
+                    <ListingCard key={`${activeIntent}-${listing.id}-${index}`} listing={listing} stats={stats} />
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="rounded-lg border border-slate-800 bg-slate-900/40 py-12 text-center">
+                <p className="text-slate-400">過去 {timeRange} 天沒有符合的貼文</p>
+              </div>
+            )}
+
+            {/* Infinite scroll loading indicator */}
+            {listings.length > 0 && hasMoreListings && (
+              <div ref={observerTarget} className="flex justify-center py-8">
+                {isLoadingMore && (
+                  <div className="flex items-center gap-2 text-sm text-slate-400">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
+                    <span>載入更多...</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* End of results message */}
+            {listings.length > 0 && !hasMoreListings && (
+              <div className="py-8 text-center text-sm text-slate-500">
+                已顯示所有結果（共 {listings.length} 筆）
+              </div>
+            )}
+          </section>
+        )}
       </main>
     </div>
   );
@@ -427,8 +583,15 @@ const ListingRow = memo(function ListingRow({ listing, stats }: { listing: Listi
     [listing.priceTwd, stats]
   );
 
+  const handleRowClick = useCallback(() => {
+    window.open(listing.postUrl, "_blank", "noopener,noreferrer");
+  }, [listing.postUrl]);
+
   return (
-    <tr className="hover:bg-slate-900/80 transition">
+    <tr
+      onClick={handleRowClick}
+      className="cursor-pointer hover:bg-slate-900/80 transition"
+    >
       <td className="px-4 py-3 text-slate-300">
         {listing.capacity ? `${listing.capacity}GB` : "—"}
       </td>
@@ -445,16 +608,6 @@ const ListingRow = memo(function ListingRow({ listing, stats }: { listing: Listi
       <td className="px-4 py-3 text-right text-slate-300">
         {formatPostTime(listing.postTimeIso)}
       </td>
-      <td className="px-4 py-3">
-        <a
-          href={listing.postUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-brand-400 hover:text-brand-300 transition text-sm font-medium"
-        >
-          查看
-        </a>
-      </td>
     </tr>
   );
 });
@@ -470,7 +623,7 @@ const ListingCard = memo(function ListingCard({ listing, stats }: { listing: Lis
       href={listing.postUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="block rounded-2xl border border-slate-800 bg-slate-900/40 p-4 transition hover:border-slate-700 hover:bg-slate-900/60"
+      className="block rounded border border-slate-800 bg-slate-900/40 p-4 transition hover:border-slate-700 hover:bg-slate-900/60"
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex-1 space-y-1">
@@ -554,3 +707,57 @@ const formatPostTime = (isoString: string) => {
     return date.toLocaleDateString("zh-TW", { month: "2-digit", day: "2-digit" });
   }
 };
+
+const SortableHeader = memo(function SortableHeader({
+  field,
+  label,
+  currentField,
+  currentOrder,
+  onClick,
+  align = "left"
+}: {
+  field: SortField;
+  label: string;
+  currentField: SortField;
+  currentOrder: SortOrder;
+  onClick: () => void;
+  align?: "left" | "right";
+}) {
+  const isActive = currentField === field;
+
+  return (
+    <th
+      className={clsx(
+        "px-4 py-3 cursor-pointer select-none hover:bg-slate-800/50 transition",
+        align === "right" && "text-right"
+      )}
+      onClick={onClick}
+    >
+      <div className={clsx("flex items-center gap-1.5", align === "right" && "justify-end")}>
+        <span>{label}</span>
+        <div className="flex flex-col">
+          <svg
+            className={clsx(
+              "h-3 w-3 -mb-1 transition",
+              isActive && currentOrder === "asc" ? "text-brand-400" : "text-slate-600"
+            )}
+            fill="currentColor"
+            viewBox="0 0 20 20"
+          >
+            <path d="M5.293 9.707a1 1 0 010-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 01-1.414 1.414L11 7.414V15a1 1 0 11-2 0V7.414L6.707 9.707a1 1 0 01-1.414 0z" />
+          </svg>
+          <svg
+            className={clsx(
+              "h-3 w-3 -mt-1 transition",
+              isActive && currentOrder === "desc" ? "text-brand-400" : "text-slate-600"
+            )}
+            fill="currentColor"
+            viewBox="0 0 20 20"
+          >
+            <path d="M14.707 10.293a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 111.414-1.414L9 12.586V5a1 1 0 012 0v7.586l2.293-2.293a1 1 0 011.414 0z" />
+          </svg>
+        </div>
+      </div>
+    </th>
+  );
+});

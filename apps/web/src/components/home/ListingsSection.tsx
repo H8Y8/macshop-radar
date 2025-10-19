@@ -275,7 +275,7 @@ export function ListingsSection({
       <section aria-labelledby="latest-heading" className="space-y-4">
         {/* Refetching indicator */}
         {isRefetching && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-brand-500/30 bg-brand-100/80 px-4 py-3 text-center text-sm text-brand-700 animate-fadeIn dark:bg-brand-950/20 dark:text-brand-300">
+          <div className="flex items-center justify-center gap-2 rounded-2xl border border-brand-500/30 bg-brand-100/80 px-4 py-3 text-center text-sm text-brand-700 dark:bg-brand-950/20 dark:text-brand-300">
             <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -301,10 +301,10 @@ export function ListingsSection({
                 key={intent.value}
                 type="button"
                 className={clsx(
-                  "rounded-2xl px-5 py-2.5 text-sm font-semibold transition-all duration-200",
+                  "rounded px-5 py-2.5 text-sm font-semibold transition-colors",
                   activeIntent === intent.value
-                    ? "bg-gradient-to-r from-brand-500 to-brand-600 text-white shadow-lg shadow-brand-500/30 scale-105"
-                    : "border border-slate-300 bg-slate-100/80 text-slate-700 hover:border-brand-500/50 hover:bg-slate-50 hover:scale-105 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-300 dark:hover:bg-slate-800"
+                    ? "bg-brand-500 text-white"
+                    : "border border-slate-300 bg-slate-100 text-slate-700 hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 )}
                 onClick={() => setActiveIntent(intent.value)}
               >
@@ -315,7 +315,7 @@ export function ListingsSection({
         </div>
 
         {/* Desktop table view */}
-        <div className="hidden overflow-hidden rounded-3xl border border-slate-200 bg-white/80 shadow-md backdrop-blur-sm md:block dark:border-white/10 dark:bg-slate-900/60">
+        <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white/80 shadow-sm backdrop-blur-sm md:block dark:border-white/10 dark:bg-slate-900/60">
           <table className="min-w-full divide-y divide-slate-200 text-left dark:divide-slate-800">
             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-600 dark:bg-slate-900/80 dark:text-slate-400">
               <tr>
@@ -406,7 +406,7 @@ function ListingRowDesktop({ listing }: { listing: ListingPreview }) {
   return (
     <tr
       onClick={handleClick}
-      className="group cursor-pointer transition-all duration-200 hover:bg-slate-50 animate-fadeIn dark:hover:bg-slate-800/40"
+      className="group cursor-pointer transition-all duration-200 hover:bg-slate-50 dark:hover:bg-slate-800/40"
     >
       <td className="px-5 py-4 font-medium">
         <div className="space-y-1">
@@ -429,7 +429,7 @@ function ListingRowDesktop({ listing }: { listing: ListingPreview }) {
       <td className="px-5 py-4 text-slate-600 dark:text-slate-300">
         {listing.capacity ? `${listing.capacity}${listing.category === "iphone" ? "GB" : ""}` : "—"}
       </td>
-      <td className="px-5 py-4 text-right font-semibold text-slate-900 transition-transform duration-200 group-hover:scale-105 dark:text-white">
+      <td className="px-5 py-4 text-right font-semibold text-slate-900 transition-transform duration-200 group- dark:text-white">
         {formatCurrency(listing.priceTwd)}
       </td>
       <td className="px-5 py-4 text-right text-slate-500 dark:text-slate-400">
@@ -457,7 +457,7 @@ function ListingCardMobile({ listing }: { listing: ListingPreview }) {
       href={listing.postUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="block rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur-sm transition-all duration-200 hover:scale-[1.01] hover:border-brand-500/50 hover:bg-white hover:shadow-lg hover:shadow-brand-500/10 animate-fadeIn dark:border-white/10 dark:bg-slate-900/60 dark:hover:bg-slate-900/80"
+      className="block rounded-2xl border border-slate-200 bg-white/80 p-4 shadow-sm backdrop-blur-sm transition-all duration-200  hover:border-brand-500/50 hover:bg-white hover:shadow-sm hover:shadow-brand-500/10 dark:border-white/10 dark:bg-slate-900/60 dark:hover:bg-slate-900/80"
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="flex-1 space-y-1">
@@ -568,7 +568,7 @@ function DeviationBadge({ deviation }: { deviation?: number }) {
 
   return (
     <span className={clsx(
-      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-transform duration-200 hover:scale-105",
+      "inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-transform duration-200 ",
       colorClass
     )}>
       {deviation > 0 ? "+" : ""}

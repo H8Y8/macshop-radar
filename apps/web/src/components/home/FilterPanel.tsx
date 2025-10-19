@@ -117,7 +117,7 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
   );
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white/80 p-4 shadow-sm dark:border-white/5 dark:bg-slate-900/40">
+    <section className="rounded-lg border border-slate-200 bg-white/80 p-4 shadow-sm dark:border-white/5 dark:bg-slate-900/40">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <h2 className="text-sm font-medium text-slate-700 dark:text-slate-300">篩選條件</h2>
@@ -161,7 +161,7 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.category || ""}
           onChange={(e) => updateFilters({ category: e.target.value as Category || undefined })}
-          className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
         >
           <option value="">類別：全部</option>
           {CATEGORIES.map((cat) => (
@@ -177,14 +177,14 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
           value={currentFilters.model || ""}
           onChange={(e) => updateFilters({ model: e.target.value })}
           placeholder="型號關鍵字"
-          className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:placeholder:text-slate-500"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:placeholder:text-slate-500"
         />
 
         {/* Capacity filter */}
         <select
           value={currentFilters.capacity || ""}
           onChange={(e) => updateFilters({ capacity: e.target.value ? parseInt(e.target.value, 10) : undefined })}
-          className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
         >
           <option value="">容量：全部</option>
           {CAPACITIES.map((cap) => (
@@ -198,7 +198,7 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.tradeType || ""}
           onChange={(e) => updateFilters({ tradeType: e.target.value as TradeType || undefined })}
-          className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
         >
           <option value="">交易方式：全部</option>
           {TRADE_TYPES.map((type) => (
@@ -212,7 +212,7 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.timeframeHours || 72}
           onChange={(e) => updateFilters({ timeframeHours: parseInt(e.target.value, 10) })}
-          className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
         >
           {TIMEFRAMES.map((tf) => (
             <option key={tf.value} value={tf.value}>

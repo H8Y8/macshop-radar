@@ -98,7 +98,7 @@ export function ThemeToggle() {
         onClick={() => setIsOpen(!isOpen)}
         className={clsx(
           "flex items-center gap-2 rounded-2xl border px-3 py-1.5 text-sm transition-all",
-          "hover:scale-105",
+          "",
           "bg-white border-slate-300 text-slate-700 hover:border-brand-500/50 hover:bg-slate-50",
           "dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-brand-500/50 dark:hover:bg-slate-800"
         )}
@@ -126,7 +126,7 @@ export function ThemeToggle() {
       {isOpen && (
         <div
           className={clsx(
-            "absolute right-0 top-full mt-2 min-w-[140px] overflow-hidden rounded-2xl border shadow-xl animate-scaleIn",
+            "absolute right-0 top-full mt-2 min-w-[140px] overflow-hidden rounded-2xl border shadow-sm animate-scaleIn",
             "origin-top-right",
             "bg-white border-slate-200",
             "dark:bg-slate-900 dark:border-slate-700"

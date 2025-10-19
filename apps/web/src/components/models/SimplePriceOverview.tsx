@@ -65,9 +65,21 @@ export default function SimplePriceOverview({
   const expensiveMin = p75;
 
   // Calculate percentages for visual bar
-  const goodDealWidth = ((goodDealMax - min) / priceRange) * 100;
-  const fairPriceWidth = ((fairPriceMax - fairPriceMin) / priceRange) * 100;
-  const expensiveWidth = ((max - expensiveMin) / priceRange) * 100;
+  // Handle edge case: when all prices are the same (priceRange = 0)
+  let goodDealWidth: number;
+  let fairPriceWidth: number;
+  let expensiveWidth: number;
+
+  if (priceRange === 0 || priceRange < 100) {
+    // If price range is 0 or too small, distribute evenly
+    goodDealWidth = 33.33;
+    fairPriceWidth = 33.34;
+    expensiveWidth = 33.33;
+  } else {
+    goodDealWidth = ((goodDealMax - min) / priceRange) * 100;
+    fairPriceWidth = ((fairPriceMax - fairPriceMin) / priceRange) * 100;
+    expensiveWidth = ((max - expensiveMin) / priceRange) * 100;
+  }
 
   // Format currency
   const formatPrice = (price: number) => {
@@ -81,7 +93,7 @@ export default function SimplePriceOverview({
   return (
     <div className="space-y-6">
       {/* Main Price Card */}
-      <div className="rounded-3xl border border-white/5 bg-gradient-to-br from-slate-900 to-slate-950 p-6">
+      <div className="rounded-lg border border-white/5 bg-gradient-to-br from-slate-900 to-slate-950 p-6">
         <div className="text-center space-y-2">
           <div className="text-sm text-slate-400">建議成交價</div>
           <div className="text-5xl font-bold text-white">
@@ -94,7 +106,7 @@ export default function SimplePriceOverview({
       </div>
 
       {/* Price Range Visualization */}
-      <div className="rounded-3xl border border-white/5 bg-slate-900/40 p-6 space-y-6">
+      <div className="rounded-lg border border-white/5 bg-slate-900/40 p-6 space-y-6">
         <div>
           <h3 className="text-lg font-semibold text-white mb-1">價格區間分布</h3>
           <p className="text-sm text-slate-400">了解市場價格範圍，判斷物件是否划算</p>
@@ -120,7 +132,7 @@ export default function SimplePriceOverview({
               <span className="text-xs font-medium text-white/90 px-2">合理範圍</span>
               {/* Median marker */}
               <div
-                className="absolute top-0 bottom-0 w-1 bg-white shadow-lg"
+                className="absolute top-0 bottom-0 w-1 bg-white shadow-sm"
                 style={{
                   left: `${((median - fairPriceMin) / (fairPriceMax - fairPriceMin)) * 100}%`
                 }}

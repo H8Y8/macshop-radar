@@ -28,7 +28,7 @@ export function ErrorState({
   return (
     <div
       className={clsx(
-        'rounded-3xl border border-rose-200 bg-rose-50/80 p-6 text-center backdrop-blur-sm dark:border-rose-900/50 dark:bg-rose-950/20',
+        'rounded-lg border border-rose-200 bg-rose-50/80 p-6 text-center backdrop-blur-sm dark:border-rose-900/50 dark:bg-rose-950/20',
         className
       )}
       role="alert"
@@ -48,7 +48,7 @@ export function ErrorState({
       <p className="mt-2 text-sm text-rose-600 dark:text-rose-400/80">{message}</p>
 
       {suggestions && suggestions.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-rose-100 p-4 text-left dark:bg-rose-950/30">
+        <div className="mt-4 rounded-md bg-rose-100 p-4 text-left dark:bg-rose-950/30">
           <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">可能的解決方案：</p>
           <ul className="mt-2 space-y-1 text-xs text-rose-600 dark:text-rose-400/70">
             {suggestions.map((suggestion, index) => (
@@ -64,7 +64,7 @@ export function ErrorState({
       {canRetry && (
         <button
           onClick={onRetry}
-          className="mt-4 rounded-2xl bg-rose-200 px-5 py-2.5 text-sm font-semibold text-rose-800 transition-all hover:bg-rose-300 hover:text-rose-900 dark:bg-rose-900/40 dark:text-rose-200 dark:hover:bg-rose-900/60 dark:hover:text-white"
+          className="mt-4 rounded-md bg-rose-200 px-5 py-2.5 text-sm font-semibold text-rose-800 transition-all hover:bg-rose-300 hover:text-rose-900 dark:bg-rose-900/40 dark:text-rose-200 dark:hover:bg-rose-900/60 dark:hover:text-white"
         >
           {retryLabel} {retryCount > 0 && `(${retryCount}/${maxRetries})`}
         </button>
@@ -90,7 +90,7 @@ export function InlineErrorState({
   retryCount?: number;
 }) {
   return (
-    <div className="flex items-center justify-center gap-3 rounded-2xl border border-rose-200 bg-rose-50/80 px-4 py-3 dark:border-rose-900/50 dark:bg-rose-950/20">
+    <div className="flex items-center justify-center gap-3 rounded-md border border-rose-200 bg-rose-50/80 px-4 py-3 dark:border-rose-900/50 dark:bg-rose-950/20">
       <div className="flex-shrink-0 text-rose-600 dark:text-rose-400">
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path

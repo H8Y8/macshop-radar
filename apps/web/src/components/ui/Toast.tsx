@@ -90,7 +90,7 @@ export function Toast({ message, variant = 'info', duration = 5000, onClose, act
   return (
     <div
       className={clsx(
-        'flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg backdrop-blur-sm transition-all duration-300',
+        'flex items-start gap-3 rounded-md border px-4 py-3 shadow-sm backdrop-blur-sm transition-all duration-300',
         style.bg,
         isExiting ? 'translate-x-full opacity-0' : 'translate-x-0 opacity-100'
       )}
