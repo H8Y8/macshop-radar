@@ -8,6 +8,11 @@
  * - limit: number (optional, default: 50, max: 200)
  * - cursor: string (optional, for pagination)
  * - timeframeHours: number (optional, default: 72, max: 168)
+ * - normalizedKey: string (optional, filter by exact normalized_key)
+ * - category: string (optional, filter by category)
+ * - model: string (optional, filter by model name)
+ * - capacity: number (optional, filter by capacity)
+ * - tradeType: string (optional, filter by trade type)
  *
  * Response: LatestListingsResponse
  * - intent: "sale" | "wanted"
@@ -55,6 +60,7 @@ async function handleLatestRequest(request: NextRequest) {
     : 72; // Default 3 days
 
   // Parse filter parameters
+  const normalizedKey = searchParams.get("normalizedKey") || undefined;
   const category = searchParams.get("category") || undefined;
   const model = searchParams.get("model") || undefined;
   const capacityParam = searchParams.get("capacity");
@@ -115,6 +121,7 @@ async function handleLatestRequest(request: NextRequest) {
       limit,
       cursor,
       timeframeHours,
+      normalizedKey,
       category: category as any,
       model,
       capacity,

@@ -19,29 +19,74 @@ const RAW_CATEGORY_MAP: Record<string, Category> = {
 };
 
 const COLOR_SYNONYMS: Record<string, string[]> = {
-  太空灰色: ["spacegray", "spacegrey"],
+  // 黑色系
+  太空灰色: ["spacegray", "spacegrey", "太空灰"],
   太空灰: ["spacegray", "spacegrey"],
-  太空黑色: ["spaceblack"],
-  星光色: ["starlight"],
-  午夜色: ["midnight"],
+  太空黑色: ["spaceblack", "太空黑"],
+  太空黑: ["spaceblack"],
+  午夜色: ["midnight", "午夜", "午夜黑"],
   午夜黑: ["midnight"],
-  玫瑰金色: ["rosegold"],
-  粉紅色: ["pink"],
-  天峰藍色: ["sierrablue"],
-  天藍色: ["skyblue"],
-  太平洋藍色: ["pacificblue"],
-  深紫色: ["deeppurple"],
-  紅色: ["red"],
-  藍色: ["blue"],
-  綠色: ["green"],
+  黑色: ["black"],
+
+  // 白色系
+  星光色: ["starlight", "星光"],
+  陶瓷白色: ["ceramicwhite", "陶瓷白", "白色"],
+  白色: ["white"],
+  雲白色: ["cloudwhite", "雲白"],
+
+  // 灰色系
+  石墨色: ["graphite", "石墨"],
+
+  // 金色系
+  玫瑰金色: ["rosegold", "玫瑰金", "玫瑰"],
   金色: ["gold"],
-  銀色: ["silver"],
-  黃色: ["yellow"],
+  香檳金: ["champagne", "champagnegold"],
+  淺金色: ["lightgold", "淺金"],
+
+  // 粉色系
+  粉紅色: ["pink", "粉紅", "粉"],
+  粉色: ["pink"],
+
+  // 藍色系
+  天峰藍色: ["sierrablue", "天峰藍", "天峰"],
+  天藍色: ["skyblue", "天藍"],
+  太平洋藍色: ["pacificblue", "太平洋藍"],
+  藍色: ["blue"],
+  海軍藍: ["navy", "navyblue"],
+  霧藍色: ["mistblue", "霧藍"],
+  湛海色: ["湛海"],
+  藏藍色: ["deepnavy", "藏藍", "navyblue"],
+
+  // 綠色系
+  綠色: ["green"],
+  鼠尾草綠色: ["sagegreen", "鼠尾草綠", "鼠尾草"],
+  松嶺青色: ["alpinegreen", "松嶺青"],
+
+  // 紫色系
+  深紫色: ["deeppurple", "深紫"],
   紫色: ["purple"],
-  霧藍色: ["mistblue"],
-  鼠尾草綠色: ["sagegreen"],
-  松嶺青色: ["alpinegreen"],
-  陶瓷白色: ["ceramicwhite"]
+  薰衣草色: ["lavender", "薰衣草"],
+  薰衣草紫色: ["lavenderpurple", "薰衣草紫", "薰衣草"],
+
+  // 紅色系
+  紅色: ["red", "product"],
+
+  // 黃色系
+  黃色: ["yellow"],
+
+  // 橙色系
+  橙色: ["orange"],
+  宇宙橙色: ["cosmicorange", "宇宙橙"],
+
+  // 銀色系
+  銀色: ["silver"],
+
+  // 鈦金屬色系
+  鈦金屬色: ["titanium", "鈦"],
+  原色鈦金屬: ["naturaltitanium", "原色鈦"],
+  白色鈦金屬: ["whitetitanium", "白鈦"],
+  黑色鈦金屬: ["blacktitanium", "黑鈦"],
+  藍色鈦金屬: ["bluetitanium", "藍鈦"]
 };
 
 const CATALOG_FIELDS = ["product", "model_number"] as const;

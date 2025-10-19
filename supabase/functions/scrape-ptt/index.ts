@@ -16,6 +16,8 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import catalog from "./catalog.json" with { type: "json" };
 import { parseWithGemini, type GeminiParseResult } from "./gemini-parser.ts";
+import { parseWithOpenAI } from "./openai-parser.ts";
+import { normalizeColor, getCatalogColors } from "./color-normalization.ts";
 
 // Types for our data structures
 interface RawPost {
@@ -948,7 +950,7 @@ function buildNormalizedKey(
   return null;
 }
 
-async function processPost(post: RawPost, geminiApiKey: string | null): Promise<ListingRow | null> {
+async function processPost(post: RawPost, geminiApiKey: string | null, openaiApiKey: string | null): Promise<ListingRow | null> {
   // First, do quick checks with Atom feed content
   let cleaned = cleanListing({
     url: post.url,
@@ -990,118 +992,144 @@ async function processPost(post: RawPost, geminiApiKey: string | null): Promise<
 
   // AI-FIRST APPROACH: Try AI parsing if Gemini API key is available
   let aiResult: GeminiParseResult | null = null;
+  const BASE_DELAY = 4000; // Rate limit delay between API calls
+
   if (geminiApiKey) {
     try {
       console.log(`→ Attempting AI parsing for: ${post.url}`);
 
-      // Retry logic for rate limit errors
-      let retryCount = 0;
-      const maxRetries = 2;
-      const BASE_DELAY = 4000; // 4 seconds to respect 15 RPM limit
+      // Try Gemini - let outer catch handle failures directly for OpenAI fallback
+      aiResult = await parseWithGemini(
+        cleaned.title,
+        cleaned.clean_body,
+        geminiApiKey,
+        catalog
+      );
 
-      while (retryCount <= maxRetries) {
+      // Always delay 4 seconds after successful API call
+      console.log(`⏱️  Rate limiting: waiting ${BASE_DELAY/1000}s before next request`);
+      await new Promise(resolve => setTimeout(resolve, BASE_DELAY));
+
+      // If Gemini has low confidence, try OpenAI fallback
+      if (aiResult && aiResult.confidence < 0.5) {
+        console.log(`⚠️ Gemini low confidence (${aiResult.confidence}), trying OpenAI fallback...`);
+
+        if (openaiApiKey) {
+          try {
+            aiResult = await parseWithOpenAI(
+              cleaned.title,
+              cleaned.clean_body,
+              openaiApiKey,
+              catalog
+            );
+
+            // Rate limit OpenAI calls too
+            console.log(`⏱️  Rate limiting: waiting ${BASE_DELAY/1000}s before next request`);
+            await new Promise(resolve => setTimeout(resolve, BASE_DELAY));
+
+            // Check OpenAI result
+            if (aiResult && aiResult.confidence < 0.5) {
+              console.log(`✗ OpenAI also low confidence (${aiResult.confidence}), skipping: ${post.url}`);
+              return null;
+            }
+
+            if (aiResult && aiResult.confidence >= 0.6) {
+              console.log(`✓ OpenAI fallback successful (confidence: ${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+            } else if (aiResult) {
+              console.log(`⚠️ OpenAI confidence borderline (${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+            }
+          } catch (openaiError) {
+            console.error(`✗ OpenAI fallback also failed for ${post.url}:`, openaiError);
+            console.log(`→ Skipping post (both AI models failed)`);
+            return null;
+          }
+        } else {
+          console.log(`→ No OpenAI key available, skipping post (Gemini confidence too low)`);
+          return null;
+        }
+      } else if (aiResult && aiResult.confidence >= 0.6) {
+        console.log(`✓ Gemini parsing successful (confidence: ${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+      } else if (aiResult) {
+        console.log(`⚠️ Gemini confidence borderline (${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+      }
+    } catch (error) {
+      console.error(`✗ Gemini parsing failed for ${post.url}:`, error);
+
+      // Try OpenAI fallback if available (for ANY Gemini error)
+      if (openaiApiKey) {
         try {
-          aiResult = await parseWithGemini(
+          console.log(`→ Gemini failed, trying OpenAI fallback...`);
+          aiResult = await parseWithOpenAI(
             cleaned.title,
             cleaned.clean_body,
-            geminiApiKey,
+            openaiApiKey,
             catalog
           );
 
-          // Always delay 4 seconds after successful API call
+          // Rate limit OpenAI calls too
           console.log(`⏱️  Rate limiting: waiting ${BASE_DELAY/1000}s before next request`);
           await new Promise(resolve => setTimeout(resolve, BASE_DELAY));
 
-          break; // Success, exit retry loop
-        } catch (parseError: any) {
-          // Always delay 4 seconds after failed API call
-          await new Promise(resolve => setTimeout(resolve, BASE_DELAY));
-
-          // Check if it's a rate limit error (429)
-          const errorMessage = parseError?.message || String(parseError);
-          if (errorMessage.includes('429') || errorMessage.includes('RESOURCE_EXHAUSTED') || errorMessage.includes('quota')) {
-            retryCount++;
-            if (retryCount <= maxRetries) {
-              // Additional exponential backoff for rate limit errors
-              const extraWait = Math.min(5000 * retryCount, 25000); // 5s, 10s, max 25s
-              console.log(`⏳ Rate limit hit, waiting extra ${extraWait/1000}s before retry ${retryCount}/${maxRetries}`);
-              await new Promise(resolve => setTimeout(resolve, extraWait));
-            } else {
-              console.log(`✗ Rate limit exceeded after ${maxRetries} retries, falling back to rule-based`);
-              throw parseError; // Let outer catch handle it
-            }
-          } else {
-            // Non-rate-limit error, throw immediately
-            throw parseError;
+          // Log OpenAI success with details
+          if (aiResult && aiResult.confidence < 0.5) {
+            console.log(`✗ OpenAI low confidence (${aiResult.confidence}), skipping: ${post.url}`);
+            return null;
           }
-        }
-      }
 
-      // If AI has low confidence or detected multi-item, skip this post
-      if (aiResult && aiResult.confidence < 0.5) {
-        console.log(`✗ AI low confidence (${aiResult.confidence}), skipping: ${post.url}`);
+          if (aiResult && aiResult.confidence >= 0.6) {
+            console.log(`✓ OpenAI fallback successful (confidence: ${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+          } else if (aiResult) {
+            console.log(`⚠️ OpenAI confidence borderline (${aiResult.confidence}, price: ${aiResult.price_twd}, model: ${aiResult.model})`);
+          }
+        } catch (openaiError) {
+          console.error(`✗ OpenAI fallback also failed for ${post.url}:`, openaiError);
+          console.log(`→ Skipping post (no AI parsing available)`);
+          return null;
+        }
+      } else {
+        console.log(`→ No OpenAI key available, skipping post`);
         return null;
       }
-
-      if (aiResult && aiResult.confidence >= 0.6) {
-        console.log(`✓ AI parsing successful (confidence: ${aiResult.confidence}): ${post.url}`);
-      }
-    } catch (error) {
-      console.error(`✗ AI parsing failed for ${post.url}:`, error);
-      console.log(`→ Falling back to rule-based parsing`);
-      // Fall back to rule-based parsing
     }
   } else {
-    console.log(`⚠ No Gemini API key, using rule-based parsing only`);
-  }
-
-  // Decide which parsing result to use
-  let model: string | null;
-  let capacity: number | null;
-  let colorRaw: string | null;
-  let chip: string | null = null;
-  let ramGb: number | null = null;
-  let ssdGb: number | null = null;
-  let year: number | null = null;
-  let tradeType: string | null = null;
-  let confidence: number;
-  let finalPrice: number | null;
-
-  if (aiResult && aiResult.confidence >= 0.6) {
-    // Use AI results (confidence >= 0.6)
-    model = aiResult.model;
-    capacity = aiResult.capacity;
-    colorRaw = aiResult.color_raw;
-    chip = aiResult.chip;
-    ramGb = aiResult.ram_gb;
-    ssdGb = aiResult.ssd_gb;
-    year = aiResult.year;
-    tradeType = aiResult.trade_type;
-    finalPrice = aiResult.price_twd;
-    confidence = aiResult.confidence;
-
-    console.log(`📊 Using AI results - Price: ${finalPrice}, Model: ${model}, Capacity: ${capacity}GB`);
-  } else {
-    // Fall back to rule-based parsing
-    capacity = parseCapacityFromText(combinedText);
-    model = extractModel(cleaned.title, cleaned.clean_body, category);
-    colorRaw = extractColor(cleaned.title, cleaned.clean_body);
-    tradeType = extractTradeType(cleaned.title, cleaned.clean_body);
-    finalPrice = cleaned.price_twd;
-    confidence = model && colorRaw ? 0.65 : 0.5;
-
-    console.log(`📊 Using rule-based results - Price: ${finalPrice}, Model: ${model}, Capacity: ${capacity}GB, TradeType: ${tradeType}`);
-  }
-
-  // Final check: if we still have no price, skip this post
-  if (finalPrice === null) {
-    console.log(`✗ No price found by either AI or rule-based parser: ${post.url}`);
+    console.log(`⚠ No Gemini/OpenAI API key - skipping post ${post.url}`);
     return null;
   }
 
-  const colorFamily = determineColorFamily(colorRaw);
+  // AI-ONLY: Only use AI results, skip posts if AI confidence too low
+  if (!aiResult || aiResult.confidence < 0.6) {
+    console.log(`✗ AI confidence too low (${aiResult?.confidence || 0}) or no result - skipping: ${post.url}`);
+    return null;
+  }
 
+  // Use AI results
+  let model = aiResult.model;
+  const capacity = aiResult.capacity;
+  const colorRaw = aiResult.color_raw;
+  const chip = aiResult.chip;
+  const ramGb = aiResult.ram_gb;
+  const ssdGb = aiResult.ssd_gb;
+  const year = aiResult.year;
+  const tradeType = aiResult.trade_type;
+  const finalPrice = aiResult.price_twd;
+  let confidence = aiResult.confidence;
+
+  console.log(`✅ Using AI results - Price: ${finalPrice}, Model: ${model}, Capacity: ${capacity}GB, Confidence: ${confidence}`);
+
+  // Final check: if no price, skip this post
+  if (finalPrice === null) {
+    console.log(`✗ No price found by AI - skipping: ${post.url}`);
+    return null;
+  }
+
+  // Normalize model name using catalog
   model = normalizeModelName(model, category);
+
+  // Use AI's normalized color directly (no manual synonym matching)
+  const colorSeries = aiResult.color_normalized;
+  const colorFamily = determineColorFamily(colorSeries) ?? determineColorFamily(colorRaw);
+
+  console.log(`🎨 Color normalization: raw="${colorRaw}" → series="${colorSeries}" (AI-based)`);
 
   // Build normalized key
   const normalizedKey = buildNormalizedKey(
@@ -1132,8 +1160,8 @@ async function processPost(post: RawPost, geminiApiKey: string | null): Promise<
     model,
     capacity,
     color_raw: colorRaw,
-    color_series: colorRaw, // Will be normalized later
-    color_family: colorFamily,
+    color_series: colorSeries,  // ✅ AI-selected from catalog
+    color_family: colorFamily,  // ✅ Determined from AI's normalized color
     price_twd: finalPrice, // Use finalPrice instead of cleaned.price_twd
     trade_type: tradeType,
     post_time: cleaned.post_time_iso ?? post.post_time,
@@ -1241,6 +1269,7 @@ async function scrapePtt(): Promise<ScrapeResult> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || null;
+  const openaiApiKey = Deno.env.get("OPENAI_API_KEY") || null;
 
   if (!supabaseUrl || !supabaseKey) {
     result.errors.push("Missing Supabase credentials");
@@ -1248,7 +1277,13 @@ async function scrapePtt(): Promise<ScrapeResult> {
   }
 
   if (!geminiApiKey) {
-    console.warn("GEMINI_API_KEY not set - will use rule-based parsing only");
+    console.warn("⚠️  GEMINI_API_KEY not set - will use rule-based parsing only");
+  }
+
+  if (!openaiApiKey) {
+    console.warn("⚠️  OPENAI_API_KEY not set - OpenAI fallback unavailable");
+  } else {
+    console.log("✓ OpenAI fallback available (GPT-4o-mini)");
   }
 
   const supabase = createClient(supabaseUrl, supabaseKey);
@@ -1279,7 +1314,7 @@ async function scrapePtt(): Promise<ScrapeResult> {
     // Stop early if we encounter posts that are too old (already in DB for sure)
     const STOP_AFTER_HOURS = 24; // Stop if we see posts older than 24 hours
     let oldPostCount = 0;
-    const MAX_OLD_POSTS = 20; // Stop after seeing 20 old posts
+    const MAX_OLD_POSTS = 5; // Stop after seeing 5 old posts (reduced to save API quota)
     const now = new Date();
 
   for (let page = 0; page < 5; page++) {
@@ -1326,8 +1361,8 @@ async function scrapePtt(): Promise<ScrapeResult> {
       oldPostCount = 0;
       console.log(`New post found: ${post.url}`);
 
-      // Process post (now async with Gemini)
-      const listing = await processPost(post, geminiApiKey);
+      // Process post (now async with Gemini/OpenAI)
+      const listing = await processPost(post, geminiApiKey, openaiApiKey);
       if (!listing) {
         console.log(`Post filtered out (no price/intent/category): ${post.url}`);
         result.postsFailed++;

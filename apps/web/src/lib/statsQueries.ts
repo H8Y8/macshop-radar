@@ -1,14 +1,20 @@
 import { getSupabaseClient } from "@/lib/supabase";
-import { formatNormalizedKey } from "@/lib/formatters";
-import type { PopularModelsResponse, TrendResponse } from "@/types/api";
+import { formatNormalizedKey, extractModelFromKey, extractCategoryFromKey } from "@/lib/formatters";
+import type { PopularModelsResponse, PopularModelsByModelResponse, TrendResponse } from "@/types/api";
 import type {
   DailyMedianRow,
   DailyVolumeRow,
   PopularModelSummary,
+  PopularModelByModelSummary,
   RollingMedianRow,
   TrendDatum
 } from "@/types/stats";
+import type { ModelStats, CapacityVariant, MacVariant, ModelWithCapacities, ModelWithMacVariants } from "@/types/model";
 
+/**
+ * Fetches popular products grouped by normalized_key (specific capacity variant)
+ * Legacy function - kept for backwards compatibility
+ */
 export async function fetchPopularModels(intent: "sale" | "wanted" = "sale", limit = 6): Promise<PopularModelsResponse> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
@@ -42,6 +48,290 @@ export async function fetchPopularModels(intent: "sale" | "wanted" = "sale", lim
     items,
     generatedAt: new Date().toISOString()
   };
+}
+
+/**
+ * Fetches popular products grouped by MODEL (aggregates all capacities/variants)
+ * This is the new primary function for homepage display
+ */
+export async function fetchPopularModelsByModel(
+  intent: "sale" | "wanted" = "sale",
+  limit = 6
+): Promise<PopularModelsByModelResponse> {
+  const supabase = getSupabaseClient();
+
+  // Fetch all rolling stats for the given intent
+  const { data, error } = await supabase
+    .from("rolling_14d_stats")
+    .select("normalized_key, median, min_price, max_price, sample_size, updated_at")
+    .eq("post_intent", intent)
+    .order("sample_size", { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to fetch rolling stats: ${error.message}`);
+  }
+
+  const rows = data ?? [];
+
+  // Group by model name
+  const modelGroups = new Map<string, {
+    category: string;
+    normalizedKeys: string[];
+    medians: number[];
+    minPrices: number[];
+    maxPrices: number[];
+    sampleSizes: number[];
+  }>();
+
+  rows.forEach((row) => {
+    // Skip rows with null/empty normalized_key
+    if (!row.normalized_key) {
+      return;
+    }
+
+    const model = extractModelFromKey(row.normalized_key);
+    const category = extractCategoryFromKey(row.normalized_key);
+
+    // Skip if model extraction failed
+    if (!model) {
+      return;
+    }
+
+    if (!modelGroups.has(model)) {
+      modelGroups.set(model, {
+        category,
+        normalizedKeys: [],
+        medians: [],
+        minPrices: [],
+        maxPrices: [],
+        sampleSizes: []
+      });
+    }
+
+    const group = modelGroups.get(model)!;
+    group.normalizedKeys.push(row.normalized_key);
+    group.medians.push(Number(row.median));
+    group.minPrices.push(Number(row.min_price));
+    group.maxPrices.push(Number(row.max_price));
+    group.sampleSizes.push(row.sample_size);
+  });
+
+  // Calculate aggregated statistics for each model
+  const aggregatedModels: PopularModelByModelSummary[] = Array.from(modelGroups.entries()).map(([model, group]) => {
+    const totalSampleSize = group.sampleSizes.reduce((sum, size) => sum + size, 0);
+    const avgMedian = group.medians.reduce((sum, median) => sum + median, 0) / group.medians.length;
+    const minPrice = Math.min(...group.minPrices);
+    const maxPrice = Math.max(...group.maxPrices);
+    const capacityCount = group.normalizedKeys.length;
+
+    // Find the most popular normalized_key (highest sample size)
+    let primaryKey = group.normalizedKeys[0];
+    let maxSampleSize = group.sampleSizes[0];
+    group.sampleSizes.forEach((size, index) => {
+      if (size > maxSampleSize) {
+        maxSampleSize = size;
+        primaryKey = group.normalizedKeys[index];
+      }
+    });
+
+    return {
+      model,
+      displayName: model,
+      category: group.category,
+      minPrice: Math.round(minPrice),
+      maxPrice: Math.round(maxPrice),
+      avgMedian: Math.round(avgMedian),
+      totalSampleSize,
+      capacityCount,
+      delta7: 0, // Will be populated below
+      primaryKey
+    };
+  });
+
+  // Sort by total sample size
+  aggregatedModels.sort((a, b) => b.totalSampleSize - a.totalSampleSize);
+
+  // Take top N models
+  const topModels = aggregatedModels.slice(0, limit);
+
+  // Load 7-day deltas for the top models
+  // We'll calculate based on the average median change across all capacities
+  const allKeysForDeltas = topModels.flatMap(model => {
+    const group = modelGroups.get(model.model);
+    return group ? group.normalizedKeys : [];
+  });
+
+  const deltaMap = await loadSevenDayDeltas(allKeysForDeltas, intent);
+
+  // Calculate model-level delta (weighted average by sample size)
+  topModels.forEach(model => {
+    const group = modelGroups.get(model.model);
+    if (!group) return;
+
+    let weightedDeltaSum = 0;
+    let totalWeight = 0;
+
+    group.normalizedKeys.forEach((key, index) => {
+      const delta = deltaMap.get(key) || 0;
+      const weight = group.sampleSizes[index];
+      weightedDeltaSum += delta * weight;
+      totalWeight += weight;
+    });
+
+    model.delta7 = totalWeight > 0 ? weightedDeltaSum / totalWeight : 0;
+  });
+
+  return {
+    items: topModels,
+    generatedAt: new Date().toISOString()
+  };
+}
+
+/**
+ * Fetches all capacity variants for a given model with their statistics
+ * Used for model detail pages to show capacity selector
+ */
+export async function fetchModelWithCapacities(
+  modelOrKey: string
+): Promise<ModelWithCapacities | ModelWithMacVariants | null> {
+  const supabase = getSupabaseClient();
+
+  // Extract model name if full normalized_key was provided
+  const model = extractModelFromKey(modelOrKey) || modelOrKey;
+  const category = extractCategoryFromKey(modelOrKey);
+
+  // Fetch all variants for this model from rolling_14d_stats
+  // We'll search for all normalized_keys that contain this model name
+  const { data: rows, error } = await supabase
+    .from("rolling_14d_stats")
+    .select("normalized_key, post_intent, median, p25, p75, min_price, max_price, sample_size, updated_at")
+    .or(`normalized_key.like.%::${model}::%,normalized_key.like.${model}`)
+    .order("sample_size", { ascending: false });
+
+  if (error) {
+    throw new Error(`Failed to fetch model variants: ${error.message}`);
+  }
+
+  if (!rows || rows.length === 0) {
+    return null;
+  }
+
+  // Filter to exact model matches only
+  const exactMatchRows = rows.filter(row => {
+    const rowModel = extractModelFromKey(row.normalized_key);
+    return rowModel === model;
+  });
+
+  if (exactMatchRows.length === 0) {
+    return null;
+  }
+
+  // Determine category from first row if not already known
+  const detectedCategory = category || extractCategoryFromKey(exactMatchRows[0].normalized_key);
+
+  // Group by normalized_key and intent
+  const variantMap = new Map<string, {
+    saleStats: ModelStats | null;
+    wantedStats: ModelStats | null;
+  }>();
+
+  exactMatchRows.forEach(row => {
+    if (!variantMap.has(row.normalized_key)) {
+      variantMap.set(row.normalized_key, {
+        saleStats: null,
+        wantedStats: null
+      });
+    }
+
+    const variant = variantMap.get(row.normalized_key)!;
+    const stats: ModelStats = {
+      median: Number(row.median),
+      p25: Number(row.p25),
+      p75: Number(row.p75),
+      min: Number(row.min_price),
+      max: Number(row.max_price),
+      sampleSize: row.sample_size,
+      updatedAt: row.updated_at
+    };
+
+    if (row.post_intent === "sale") {
+      variant.saleStats = stats;
+    } else if (row.post_intent === "wanted") {
+      variant.wantedStats = stats;
+    }
+  });
+
+  // Convert to variant objects based on category
+  if (detectedCategory === "mac") {
+    // Mac variants: extract chip, ram, ssd, year
+    const macVariants: MacVariant[] = Array.from(variantMap.entries()).map(([key, stats]) => {
+      const parts = key.split("::");
+      // mac::model::chip::ram::ssd::year
+      const chip = parts[2] || "";
+      const ramGb = parseInt(parts[3] || "0", 10);
+      const ssdGb = parseInt(parts[4] || "0", 10);
+      const year = parts[5] ? parseInt(parts[5], 10) : undefined;
+
+      return {
+        normalizedKey: key,
+        chip,
+        ramGb,
+        ssdGb,
+        year,
+        displayName: formatNormalizedKey(key),
+        saleStats: stats.saleStats,
+        wantedStats: stats.wantedStats
+      };
+    });
+
+    // Sort by specs (RAM, SSD)
+    macVariants.sort((a, b) => {
+      if (a.ramGb !== b.ramGb) return a.ramGb - b.ramGb;
+      if (a.ssdGb !== b.ssdGb) return a.ssdGb - b.ssdGb;
+      return 0;
+    });
+
+    return {
+      model,
+      category: detectedCategory,
+      displayName: model,
+      variants: macVariants
+    };
+  } else {
+    // iPhone/iPad/Watch/AirPods variants: extract capacity
+    const capacityVariants: CapacityVariant[] = Array.from(variantMap.entries()).map(([key, stats]) => {
+      const parts = key.split("::");
+      let capacity: number | undefined;
+
+      // iPhone format: iphone::model::capacity
+      if (detectedCategory === "iphone" && parts.length >= 3) {
+        capacity = parseInt(parts[2], 10) || undefined;
+      }
+
+      return {
+        normalizedKey: key,
+        capacity,
+        displayName: formatNormalizedKey(key),
+        saleStats: stats.saleStats,
+        wantedStats: stats.wantedStats
+      };
+    });
+
+    // Sort by capacity (if available)
+    capacityVariants.sort((a, b) => {
+      if (a.capacity && b.capacity) return a.capacity - b.capacity;
+      if (a.capacity) return -1;
+      if (b.capacity) return 1;
+      return 0;
+    });
+
+    return {
+      model,
+      category: detectedCategory,
+      displayName: model,
+      variants: capacityVariants
+    };
+  }
 }
 
 export interface TrendParams {

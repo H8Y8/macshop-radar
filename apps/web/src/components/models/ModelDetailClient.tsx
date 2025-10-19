@@ -322,9 +322,9 @@ export function ModelDetailClient({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-4 pb-16 pt-8">
+      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 pt-8">
         {/* Model Header */}
-        <section className="rounded-lg border border-slate-800 bg-slate-900 p-8">
+        <section className="rounded-lg border border-slate-800 bg-slate-900 p-6">
           <h1 className="text-4xl font-bold text-white mb-2">{modelData.displayName}</h1>
           <p className="text-sm text-slate-500">
             {modelData.category} · {modelData.variants.length} 個規格選項
@@ -343,7 +343,7 @@ export function ModelDetailClient({
 
         {/* Loading overlay for capacity switching */}
         {isSwitchingCapacity && (
-          <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-8 text-center">
+          <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-6 text-center">
             <div className="flex items-center justify-center gap-3">
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-brand-400"></div>
               <span className="text-slate-400">切換規格中...</span>

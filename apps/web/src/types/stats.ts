@@ -47,3 +47,20 @@ export interface PopularModelSummary {
   delta7: number;
   sampleSize: number;
 }
+
+/**
+ * Model-level aggregated statistics
+ * Groups all capacities/variants of a model together
+ */
+export interface PopularModelByModelSummary {
+  model: string;
+  displayName: string;
+  category: string;
+  minPrice: number;
+  maxPrice: number;
+  avgMedian: number;
+  totalSampleSize: number;
+  capacityCount: number;
+  delta7: number;
+  primaryKey: string; // The most popular normalized_key for linking
+}

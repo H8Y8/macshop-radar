@@ -68,6 +68,7 @@ export async function fetchLatestListings({
     .from("listings")
     .select("*")
     .eq("post_intent", intent)
+    .eq("stats_included", true)
     .gte("post_time", postTimeThreshold)
     .order("post_time", { ascending: false })
     .range(rangeStart, rangeEnd);

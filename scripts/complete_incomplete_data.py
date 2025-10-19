@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import requests
 from supabase import create_client, Client
 from dotenv import load_dotenv
+from color_normalization import normalize_color, build_color_lookup
 
 # 載入環境變數 - 先嘗試 .env.local，再嘗試 .env
 # 從項目根目錄（腳本所在目錄的上一層）載入
@@ -93,22 +94,89 @@ class DataCompleter:
         except FileNotFoundError:
             raise FileNotFoundError(f"找不到 Apple Catalog 文件: {CATALOG_PATH}")
 
-    def query_incomplete_records(self, limit: int = 50, process_all: bool = False, force_reanalyze: bool = False) -> List[IncompleteRecord]:
+    def query_incomplete_records(self, limit: int = 50, process_all: bool = False, force_reanalyze: bool = False, confidence_threshold: Optional[float] = None) -> List[IncompleteRecord]:
         """查詢記錄（支持分頁以突破 1000 筆限制）
 
         Args:
             limit: 最大記錄數（0 表示無限制）
             process_all: 如果為 True，查詢所有記錄；否則只查詢不完整的記錄
             force_reanalyze: 如果為 True，忽略 last_analyzed_at，重新分析所有記錄
+            confidence_threshold: 如果設置，只查詢 overall_confidence < threshold 的記錄
 
         不完整的定義：
         1. capacity 為 NULL (非 AirPods, Watch)
         2. color_raw 為 NULL
         3. Mac 類別但缺少 chip, ram_gb, ssd_gb 或 year
+        4. overall_confidence < confidence_threshold（如果設置）
         """
         results = []
         seen_ids = set()
         page_size = 1000  # Supabase 默認限制
+
+        # 如果設置了 confidence_threshold，查詢低信心度記錄
+        if confidence_threshold is not None:
+            print(f"  模式: 處理信心度低於 {confidence_threshold} 的記錄")
+            if not force_reanalyze:
+                print("  篩選: 只處理未分析過的記錄 (last_analyzed_at IS NULL)")
+            if limit == 0:
+                print("  數量限制: 無限制（使用分頁查詢所有符合條件的記錄）")
+
+            offset = 0
+            while True:
+                try:
+                    query = self.supabase.table('listings').select('*')
+                    query = query.lt('overall_confidence', confidence_threshold)
+                    # 如果不是強制重新分析，只選取 last_analyzed_at 為 NULL 的記錄
+                    if not force_reanalyze:
+                        query = query.is_('last_analyzed_at', 'null')
+                    query = query.order('post_time', desc=True)
+                    # 使用 range 實現分頁
+                    query = query.range(offset, offset + page_size - 1)
+
+                    response = query.execute()
+
+                    if not response.data:
+                        break  # 沒有更多數據
+
+                    # 添加到結果
+                    for record in response.data:
+                        results.append(IncompleteRecord(
+                            id=record['id'],
+                            post_url=record['post_url'],
+                            category=record['category'],
+                            model=record.get('model'),
+                            capacity=record.get('capacity'),
+                            color_raw=record.get('color_raw'),
+                            color_series=record.get('color_series'),
+                            color_family=record.get('color_family'),
+                            chip=record.get('chip'),
+                            ram_gb=record.get('ram_gb'),
+                            ssd_gb=record.get('ssd_gb'),
+                            year=record.get('year'),
+                            raw_title=record['raw_title'],
+                            raw_content=record.get('raw_content'),
+                            overall_confidence=record['overall_confidence']
+                        ))
+
+                    # 檢查是否達到 limit
+                    if limit > 0 and len(results) >= limit:
+                        return results[:limit]
+
+                    # 如果返回的數據少於 page_size，說明已經是最後一頁
+                    if len(response.data) < page_size:
+                        break
+
+                    offset += page_size
+                    print(f"  已查詢 {len(results)} 筆記錄...")
+
+                except Exception as e:
+                    print(f"⚠ 查詢錯誤 (offset={offset}): {e}")
+                    break
+
+            # 如果有 limit > 0，返回限制數量
+            if limit > 0:
+                return results[:limit]
+            return results
 
         if process_all:
             # 查詢所有記錄（使用分頁）
@@ -279,7 +347,7 @@ class DataCompleter:
         return self.catalog[catalog_key]
 
     def analyze_with_llm(self, record: IncompleteRecord, reanalyze_all: bool = False) -> Optional[Dict[str, Any]]:
-        """使用 LM Studio API 分析記錄並補充資料
+        """使用 LM Studio API 分析記錄並補充資料（包含顏色正規化）
 
         Args:
             record: 記錄資料
@@ -361,13 +429,15 @@ class DataCompleter:
 {{
   "model": "iPhone 15 Pro",  // 完整型號，必須準確區分 Pro/Pro Max/Plus/Mini
   "capacity": 256,  // GB 為單位
-  "color_raw": "太空黑色",
+  "color_raw": "太空黑色",  // 只需提供原始顏色，系統會自動正規化
   "chip": "M2",  // Mac 才需要
   "ram_gb": 16,  // Mac 才需要
   "ssd_gb": 512,  // Mac 才需要
   "year": 2023,  // Mac 才需要
   "confidence": 0.85  // 0-1 之間，表示推斷的信心程度
 }}
+
+注意：color_series 和 color_family 會由系統自動處理，你只需提供 color_raw。
 
 **重要規則**:
 1. {'所有欄位都要填寫' if reanalyze_all else '只填寫缺失的欄位'}
@@ -416,6 +486,35 @@ class DataCompleter:
             content = content.strip()
 
             parsed = json.loads(content)
+
+            # 如果 LLM 返回了 color_raw，進行顏色正規化
+            if parsed.get('color_raw'):
+                # 找到對應的產品 catalog entry 以獲取顏色列表
+                catalog_colors = None
+                if parsed.get('model'):
+                    # 從 category_catalog 中找到匹配的產品
+                    for product in category_catalog:
+                        if product.get('product') == parsed['model']:
+                            catalog_colors = product.get('colors', [])
+                            break
+
+                # 執行顏色正規化
+                text = f"{record.raw_title} {record.raw_content or ''}"
+                color_result = normalize_color(
+                    raw_color=parsed['color_raw'],
+                    text=text,
+                    catalog_colors=catalog_colors
+                )
+
+                # 更新結果
+                parsed['color_series'] = color_result['series']
+                parsed['color_family'] = color_result['family']
+
+                # 如果成功匹配到 catalog 顏色，提高信心度
+                if color_result['match_method'] == 'catalog':
+                    if 'confidence' in parsed:
+                        parsed['confidence'] = min(1.0, parsed['confidence'] + 0.1)
+
             return parsed
 
         except requests.exceptions.Timeout:
@@ -484,8 +583,19 @@ class DataCompleter:
             updates: 要更新的欄位
         """
         try:
-            # 移除 confidence 欄位（不存在於資料庫）
-            updates_copy = {k: v for k, v in updates.items() if k != 'confidence'}
+            # 將 confidence 欄位映射到 overall_confidence
+            # 同時清理空字符串，將其轉換為 None（避免 PostgreSQL integer 類型錯誤）
+            updates_copy = {}
+            for k, v in updates.items():
+                if k == 'confidence':
+                    # LLM 返回的 confidence 應該更新到 overall_confidence
+                    updates_copy['overall_confidence'] = v
+                else:
+                    # 如果值是空字符串，轉換為 None（特別針對 integer 欄位）
+                    if v == "":
+                        updates_copy[k] = None
+                    else:
+                        updates_copy[k] = v
 
             if not updates_copy:
                 return False
@@ -507,7 +617,7 @@ class DataCompleter:
             print(f"⚠ 更新記錄錯誤 ({record_id}): {e}")
             return False
 
-    def process_records(self, dry_run: bool = True, limit: int = 50, process_all: bool = False, force_reanalyze: bool = False):
+    def process_records(self, dry_run: bool = True, limit: int = 50, process_all: bool = False, force_reanalyze: bool = False, confidence_threshold: Optional[float] = None):
         """處理記錄
 
         Args:
@@ -515,17 +625,32 @@ class DataCompleter:
             limit: 處理的最大記錄數（0 表示無限制）
             process_all: 如果為 True，處理所有記錄並重新分析
             force_reanalyze: 如果為 True，忽略 last_analyzed_at，重新分析所有記錄
+            confidence_threshold: 如果設置，只處理 overall_confidence < threshold 的記錄
         """
         print(f"\n{'=' * 60}")
         limit_text = "無限制" if limit == 0 else str(limit)
-        print(f"開始處理{'所有' if process_all else '不完整的'}記錄 (limit={limit_text}, dry_run={dry_run})")
+
+        # 確定處理模式
+        if confidence_threshold is not None:
+            mode_text = f"信心度低於 {confidence_threshold} 的"
+        elif process_all:
+            mode_text = "所有"
+        else:
+            mode_text = "不完整的"
+
+        print(f"開始處理{mode_text}記錄 (limit={limit_text}, dry_run={dry_run})")
         if force_reanalyze:
             print("強制重新分析模式: 會重新處理已分析過的記錄")
         print(f"{'=' * 60}\n")
 
         # 查詢記錄
-        print(f"正在查詢{'所有' if process_all else '不完整的'}記錄...")
-        records = self.query_incomplete_records(limit=limit, process_all=process_all, force_reanalyze=force_reanalyze)
+        print(f"正在查詢{mode_text}記錄...")
+        records = self.query_incomplete_records(
+            limit=limit,
+            process_all=process_all,
+            force_reanalyze=force_reanalyze,
+            confidence_threshold=confidence_threshold
+        )
 
         if not records:
             print("✓ 沒有找到不完整的記錄")
@@ -542,11 +667,14 @@ class DataCompleter:
             print(f"\n[{i}/{len(records)}] 處理記錄: {record.id}")
             print(f"  類別: {record.category}")
             print(f"  型號: {record.model}")
+            print(f"  當前信心度: {record.overall_confidence:.2%}")
             print(f"  標題: {record.raw_title[:60]}...")
 
             # 使用 LLM 分析
-            print(f"  正在使用 LM Studio 分析...")
-            result = self.analyze_with_llm(record, reanalyze_all=process_all)
+            # 如果是低信心度模式或處理所有記錄，則重新分析所有欄位
+            should_reanalyze_all = process_all or (confidence_threshold is not None)
+            print(f"  正在使用 LM Studio 分析{'（重新分析所有欄位）' if should_reanalyze_all else ''}...")
+            result = self.analyze_with_llm(record, reanalyze_all=should_reanalyze_all)
 
             if not result:
                 print(f"  ✗ 無法分析此記錄{'（或所有欄位已完整）' if not process_all else ''}")
@@ -611,6 +739,15 @@ def main():
   # 實際更新資料庫，處理所有記錄（無限制）
   python complete_incomplete_data.py --no-dry-run --limit 0
 
+  # 處理信心度低於 1.0 的記錄（重新驗證所有非完美記錄）
+  python complete_incomplete_data.py --low-confidence 1.0 --no-dry-run --limit 0
+
+  # Dry run 模式，檢查前 20 筆信心度低於 0.8 的記錄
+  python complete_incomplete_data.py --low-confidence 0.8 --limit 20
+
+  # 強制重新分析所有信心度低於 1.0 的記錄（包括已分析過的）
+  python complete_incomplete_data.py --low-confidence 1.0 --force-reanalyze --no-dry-run --limit 0
+
   # 或使用 run.sh 包裝腳本
   ./run.sh --all --no-dry-run --limit 0
         """
@@ -651,6 +788,13 @@ def main():
         help='強制重新分析所有記錄（包括已分析過的）。通常不需要使用，除非修改了分析邏輯'
     )
 
+    parser.add_argument(
+        '--low-confidence',
+        type=float,
+        metavar='THRESHOLD',
+        help='只處理信心度低於指定閾值的記錄（例如 1.0 表示處理所有非完美信心度的記錄）'
+    )
+
     args = parser.parse_args()
 
     try:
@@ -659,7 +803,8 @@ def main():
             dry_run=args.dry_run,
             limit=args.limit,
             process_all=args.all,
-            force_reanalyze=args.force_reanalyze
+            force_reanalyze=args.force_reanalyze,
+            confidence_threshold=args.low_confidence
         )
     except KeyboardInterrupt:
         print("\n\n已中斷")

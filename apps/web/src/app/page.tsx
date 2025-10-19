@@ -1,8 +1,12 @@
 import { HomePageClient } from "@/components/home/HomePageClient";
 import { fetchLatestListings } from "@/lib/listingQueries";
-import { fetchPopularModels } from "@/lib/statsQueries";
+import { fetchPopularModelsByModel } from "@/lib/statsQueries";
 import type { ListingPreview } from "@/types/listings";
-import type { PopularModelSummary } from "@/types/stats";
+import type { PopularModelByModelSummary } from "@/types/stats";
+
+// Disable caching for this dynamic page to ensure fresh data
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 export default async function HomePage() {
   const [saleData, wantedData, popularModels] = await loadHomepageData();
@@ -29,7 +33,7 @@ async function loadHomepageData() {
   const [sale, wanted, popular] = await Promise.all([
     fetchLatestListings({ intent: "sale", limit: 20 }),
     fetchLatestListings({ intent: "wanted", limit: 20 }),
-    fetchPopularModels("sale", 6)
+    fetchPopularModelsByModel("sale", 6)
   ]);
 
   return [sale, wanted, popular.items] as const;
@@ -42,12 +46,12 @@ function buildHeroStats({
 }: {
   saleLatest: ListingPreview[];
   wantedLatest: ListingPreview[];
-  popularModels: PopularModelSummary[];
+  popularModels: PopularModelByModelSummary[];
 }) {
   const totalPosts = saleLatest.length + wantedLatest.length;
   const hotModels = popularModels.length;
   const averageMedian = popularModels.length
-    ? Math.round(popularModels.reduce((sum, item) => sum + item.median, 0) / popularModels.length)
+    ? Math.round(popularModels.reduce((sum, item) => sum + item.avgMedian, 0) / popularModels.length)
     : 0;
 
   return [

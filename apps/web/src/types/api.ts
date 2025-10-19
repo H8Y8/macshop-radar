@@ -1,5 +1,5 @@
 import type { ListingPreview } from "@/types/listings";
-import type { PopularModelSummary, TrendSeries } from "@/types/stats";
+import type { PopularModelSummary, PopularModelByModelSummary, TrendSeries } from "@/types/stats";
 
 export interface LatestListingsResponse {
   intent: "sale" | "wanted";
@@ -23,6 +23,11 @@ export interface StatsResponse {
 
 export interface PopularModelsResponse {
   items: PopularModelSummary[];
+  generatedAt: string;
+}
+
+export interface PopularModelsByModelResponse {
+  items: PopularModelByModelSummary[];
   generatedAt: string;
 }
 

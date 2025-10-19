@@ -1,9 +1,12 @@
 import { notFound } from "next/navigation";
-import { getSupabaseClient } from "@/lib/supabase";
 import { fetchLatestListings } from "@/lib/listingQueries";
-import { formatNormalizedKey } from "@/lib/formatters";
+import { extractModelFromKey, formatNormalizedKey } from "@/lib/formatters";
+import { fetchModelWithCapacities } from "@/lib/statsQueries";
 import { ModelDetailClient } from "@/components/models/ModelDetailClient";
-import type { PostIntent } from "@/types/enums";
+
+// Disable caching for this dynamic page to ensure fresh data
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
 
 interface ModelPageProps {
   params: Promise<{
@@ -13,85 +16,67 @@ interface ModelPageProps {
 
 export default async function ModelPage({ params }: ModelPageProps) {
   const { key } = await params;
-  const normalizedKey = decodeURIComponent(key);
+  const decodedKey = decodeURIComponent(key);
 
-  // Fetch model statistics and initial listings
-  const [saleStats, wantedStats, saleListings, wantedListings] = await Promise.all([
-    fetchModelStats(normalizedKey, "sale"),
-    fetchModelStats(normalizedKey, "wanted"),
+  // Fetch model with all capacity variants
+  const modelData = await fetchModelWithCapacities(decodedKey);
+
+  if (!modelData || modelData.variants.length === 0) {
+    notFound();
+  }
+
+  // Determine which variant to show initially
+  // Priority: 1) exact match with key, 2) most popular (highest sample size)
+  let initialVariant = modelData.variants[0];
+
+  // Check if key is a full normalized_key that matches one of the variants
+  const exactMatch = modelData.variants.find(v => v.normalizedKey === decodedKey);
+  if (exactMatch) {
+    initialVariant = exactMatch;
+  } else {
+    // Find most popular variant (highest sample size for sale intent)
+    let maxSampleSize = 0;
+    modelData.variants.forEach(variant => {
+      const sampleSize = variant.saleStats?.sampleSize || 0;
+      if (sampleSize > maxSampleSize) {
+        maxSampleSize = sampleSize;
+        initialVariant = variant;
+      }
+    });
+  }
+
+  // Fetch initial listings for the selected variant
+  const [saleListings, wantedListings] = await Promise.all([
     fetchLatestListings({
       intent: "sale",
       limit: 10,
       timeframeHours: 2160, // 90 days default
-      normalizedKey
+      normalizedKey: initialVariant.normalizedKey
     }).then((res) => res.listings),
     fetchLatestListings({
       intent: "wanted",
       limit: 10,
-      timeframeHours: 2160, // 90 days
-      normalizedKey
+      timeframeHours: 2160,
+      normalizedKey: initialVariant.normalizedKey
     }).then((res) => res.listings)
   ]);
 
-  // If no data exists for this model, show 404
-  if (!saleStats && !wantedStats && saleListings.length === 0 && wantedListings.length === 0) {
-    notFound();
-  }
-
-  const modelName = formatNormalizedKey(normalizedKey);
-
   return (
     <ModelDetailClient
-      normalizedKey={normalizedKey}
-      modelName={modelName}
-      saleStats={saleStats}
-      wantedStats={wantedStats}
+      modelData={modelData}
+      initialVariant={initialVariant}
       initialSaleListings={saleListings}
       initialWantedListings={wantedListings}
     />
   );
 }
 
-interface ModelStats {
-  median: number;
-  p25: number;
-  p75: number;
-  min: number;
-  max: number;
-  sampleSize: number;
-  updatedAt: string;
-}
-
-async function fetchModelStats(normalizedKey: string, intent: PostIntent): Promise<ModelStats | null> {
-  const supabase = getSupabaseClient();
-
-  const { data, error } = await supabase
-    .from("rolling_14d_stats")
-    .select("median, p25, p75, min_price, max_price, sample_size, updated_at")
-    .eq("normalized_key", normalizedKey)
-    .eq("post_intent", intent)
-    .single();
-
-  if (error || !data) {
-    return null;
-  }
-
-  return {
-    median: Number(data.median),
-    p25: Number(data.p25),
-    p75: Number(data.p75),
-    min: Number(data.min_price),
-    max: Number(data.max_price),
-    sampleSize: data.sample_size,
-    updatedAt: data.updated_at
-  };
-}
-
-
 export async function generateMetadata({ params }: ModelPageProps) {
   const { key } = await params;
-  const normalizedKey = decodeURIComponent(key);
-  const modelName = formatNormalizedKey(normalizedKey);
+  const decodedKey = decodeURIComponent(key);
+
+  // Try to extract model name
+  const modelName = extractModelFromKey(decodedKey) || decodedKey;
 
   return {
     title: `${modelName} - 行情詳情 | MacShop Radar`,

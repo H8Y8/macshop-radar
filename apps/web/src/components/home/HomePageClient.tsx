@@ -35,7 +35,7 @@ export function HomePageClient({
   return (
     <div className="min-h-screen bg-white dark:bg-slate-950">
       <Header />
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pb-16 pt-8">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pb-16 pt-8">
         <Hero heroStats={heroStats} />
         <TrendingGrid popularModels={popularModels} />
         <ClientWrapper
@@ -88,8 +88,8 @@ function Header() {
 
 function Hero({ heroStats }: { heroStats: HeroStat[] }) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-8 shadow-sm md:p-10 dark:border-slate-800 dark:bg-slate-950">
-      <div className="grid gap-6 md:grid-cols-[1fr_auto] md:gap-8">
+    <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+      <div className="grid gap-4 md:grid-cols-[1fr_auto] md:gap-6">
         <div className="space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-4 py-1.5">
             <span className="relative flex h-2 w-2">
@@ -169,7 +169,7 @@ function ModelCard({ item, index }: { item: PopularModelByModelSummary; index: n
   return (
     <a
       href={modelLink}
-      className="group block rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition-colors hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-brand-500/50 dark:hover:bg-slate-900"
+      className="group block rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-brand-500/50 dark:hover:bg-slate-900"
       style={{ animationDelay: `${index * 50}ms` }}
     >
       {/* Trending indicator for top 3 */}
