@@ -89,8 +89,9 @@ function Header() {
 function Hero({ heroStats }: { heroStats: HeroStat[] }) {
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-950">
-      <div className="grid gap-4 md:grid-cols-[1fr_auto] md:gap-6">
-        <div className="space-y-4">
+      <div className="space-y-6">
+        {/* Header Section */}
+        <div className="space-y-3">
           <div className="inline-flex items-center gap-2 rounded-full border border-brand-500/30 bg-brand-500/10 px-4 py-1.5">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-75"></span>
@@ -100,26 +101,24 @@ function Hero({ heroStats }: { heroStats: HeroStat[] }) {
           </div>
 
           <h1 className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-4xl font-bold leading-tight text-transparent md:text-5xl dark:from-white dark:via-white dark:to-slate-300">
-            掌握 Apple 產品
-            <br />
-            最新行情走勢
+            掌握 Apple 產品最新行情走勢
           </h1>
 
-          <p className="max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">
+          <p className="max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             即時追蹤 PTT MacShop 論壇交易資訊，透過 AI 智能解析提供精準的價格統計與市場趨勢分析。
           </p>
         </div>
 
-        {/* Stats cards - responsive grid */}
-        <dl className="grid grid-cols-3 gap-3 text-center text-sm md:grid-cols-1 md:gap-4">
-          {heroStats.map((stat, index) => (
+        {/* Stats Table */}
+        <dl className="grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/30">
+          {heroStats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-md border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-500/50 md:min-w-[160px] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-500/50"
+              className="p-4 text-center transition-colors hover:bg-slate-100/50 dark:hover:bg-slate-800/30"
             >
-              <dt className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{stat.label}</dt>
-              <dd className="mt-2 text-2xl font-bold text-slate-900 md:text-3xl dark:text-white">{stat.value}</dd>
-              <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">{stat.help}</p>
+              <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{stat.label}</dt>
+              <dd className="mt-1.5 text-2xl font-bold text-slate-900 dark:text-white">{stat.value}</dd>
+              <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{stat.help}</p>
             </div>
           ))}
         </dl>
