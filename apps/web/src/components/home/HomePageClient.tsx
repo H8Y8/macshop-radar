@@ -144,7 +144,7 @@ function TrendingGrid({ popularModels }: { popularModels: PopularModelByModelSum
         >
           查看全部
           <svg
-            className="h-4 w-4 transition-transform group-hover:translate-x-1"
+            className="h-4 w-4"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
@@ -243,10 +243,10 @@ function ModelCard({ item, index }: { item: PopularModelByModelSummary; index: n
             </div>
 
             {/* View all capacities hint */}
-            <div className="flex items-center gap-1 text-xs font-medium text-brand-600 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100 dark:text-brand-400">
+            <div className="flex items-center gap-1 text-xs font-medium text-brand-600 opacity-0 transition-opacity duration-200 group-hover:opacity-100 dark:text-brand-400">
               <span>查看詳情</span>
               <svg
-                className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                className="h-4 w-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
