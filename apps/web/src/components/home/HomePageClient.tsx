@@ -100,7 +100,7 @@ function Hero({ heroStats }: { heroStats: HeroStat[] }) {
             <span className="text-xs font-medium uppercase tracking-wider text-brand-600 dark:text-brand-300">即時更新中</span>
           </div>
 
-          <h1 className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-4xl font-bold leading-tight text-transparent md:text-5xl dark:from-white dark:via-white dark:to-slate-300">
+          <h1 className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-3xl font-bold leading-tight text-transparent sm:text-4xl md:text-5xl dark:from-white dark:via-white dark:to-slate-300">
             掌握 Apple 產品最新行情走勢
           </h1>
 
@@ -109,8 +109,8 @@ function Hero({ heroStats }: { heroStats: HeroStat[] }) {
           </p>
         </div>
 
-        {/* Stats Table */}
-        <dl className="grid grid-cols-3 divide-x divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-slate-50/50 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/30">
+        {/* Stats Table - Responsive */}
+        <dl className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-slate-50/50 sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/30">
           {heroStats.map((stat) => (
             <div
               key={stat.label}
@@ -130,7 +130,7 @@ function Hero({ heroStats }: { heroStats: HeroStat[] }) {
 function TrendingGrid({ popularModels }: { popularModels: PopularModelByModelSummary[] }) {
   return (
     <section id="trending" aria-labelledby="trending-heading" className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 id="trending-heading" className="text-xl font-semibold text-slate-900 dark:text-white">
             🔥 熱門型號觀測
