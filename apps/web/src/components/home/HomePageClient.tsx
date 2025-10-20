@@ -168,95 +168,76 @@ function ModelCard({ item, index }: { item: PopularModelByModelSummary; index: n
   return (
     <a
       href={modelLink}
-      className="group block rounded-lg border border-slate-200 bg-white p-4 shadow-sm transition-colors hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-brand-500/50 dark:hover:bg-slate-900"
+      className="group block rounded-lg border border-slate-200 bg-white shadow-sm transition-colors hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-brand-500/50 dark:hover:bg-slate-900"
       style={{ animationDelay: `${index * 50}ms` }}
     >
       {/* Trending indicator for top 3 */}
       {index < 3 && (
-        <div className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-xs font-bold text-white shadow-sm">
+        <div className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-brand-500 text-xs font-bold text-white shadow-sm">
           {index + 1}
         </div>
       )}
 
-      <div className="relative">
-        <div className="mb-4 flex items-start justify-between">
-          <div className="flex-1 pr-2">
-            <h3 className="text-base font-bold text-slate-900 transition-colors duration-200 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-100">
-              {item.displayName}
-            </h3>
-            <div className="mt-1 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
-                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                </svg>
-                {item.capacityCount} 種容量
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
-                <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                {item.totalSampleSize} 筆
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {/* Price Range Section */}
-          <div className="rounded-md bg-slate-50/80 p-3 transition-all duration-200 group-hover:bg-slate-100/80 dark:bg-slate-900/50 dark:group-hover:bg-slate-900/70">
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-600 dark:text-slate-400">價格區間</p>
-            <div className="mt-2 flex items-baseline gap-2">
-              <p className="text-2xl font-bold text-slate-900 transition-all duration-200 group- group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-100">
-                ${formatCurrency(item.minPrice)}
-              </p>
-              <span className="text-sm text-slate-500 dark:text-slate-400">-</span>
-              <p className="text-2xl font-bold text-slate-900 transition-all duration-200 group- group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-100">
-                ${formatCurrency(item.maxPrice)}
-              </p>
-            </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              平均中位數 ${formatCurrency(item.avgMedian)}
-            </p>
-          </div>
-
-          {/* Delta Badge and Action */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className={clsx(
-                  "inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-200 group-",
-                  item.delta7 > 0.01
-                    ? "bg-emerald-500/20 text-emerald-600 group-hover:bg-emerald-500/30 dark:text-emerald-300"
-                    : item.delta7 < -0.01
-                      ? "bg-rose-500/20 text-rose-600 group-hover:bg-rose-500/30 dark:text-rose-300"
-                      : "bg-slate-200/80 text-slate-600 group-hover:bg-slate-300/80 dark:bg-slate-700/40 dark:text-slate-300 dark:group-hover:bg-slate-700/60"
-                )}
-              >
-                <span className="text-base">
-                  {item.delta7 > 0.01 ? "↗" : item.delta7 < -0.01 ? "↘" : "→"}
-                </span>
-                {item.delta7 > 0 ? "+" : ""}
-                {(item.delta7 * 100).toFixed(1)}%
-              </span>
-              <span className="text-xs text-slate-500 dark:text-slate-400">7日變化</span>
-            </div>
-
-            {/* View all capacities hint */}
-            <div className="flex items-center gap-1 text-xs font-medium text-brand-600 opacity-0 transition-opacity duration-200 group-hover:opacity-100 dark:text-brand-400">
-              <span>查看詳情</span>
-              <svg
-                className="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </div>
-          </div>
+      {/* Header with title and metadata */}
+      <div className="border-b border-slate-200 p-4 dark:border-slate-800">
+        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-100">
+          {item.displayName}
+        </h3>
+        <div className="mt-2 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <span className="flex items-center gap-1">
+            <span>{item.capacityCount} 種容量</span>
+          </span>
+          <span>·</span>
+          <span className="flex items-center gap-1">
+            <span>{item.totalSampleSize} 筆交易</span>
+          </span>
         </div>
       </div>
 
+      {/* Data Grid with gap-px */}
+      <div className="grid grid-cols-2 gap-px bg-slate-200 dark:bg-slate-800">
+        {/* Price Range */}
+        <div className="bg-white p-3 dark:bg-slate-950">
+          <div className="text-xs text-slate-500 dark:text-slate-400">價格區間</div>
+          <div className="mt-1 flex items-baseline gap-1 text-lg font-bold text-slate-900 dark:text-white">
+            <span>${formatCurrency(item.minPrice)}</span>
+            <span className="text-xs text-slate-400">-</span>
+            <span>${formatCurrency(item.maxPrice)}</span>
+          </div>
+          <div className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+            平均 ${formatCurrency(item.avgMedian)}
+          </div>
+        </div>
+
+        {/* 7-day Change */}
+        <div className="bg-white p-3 dark:bg-slate-950">
+          <div className="text-xs text-slate-500 dark:text-slate-400">7日變化</div>
+          <div
+            className={clsx(
+              "mt-1 flex items-baseline gap-1 text-lg font-bold",
+              item.delta7 > 0.01
+                ? "text-emerald-600 dark:text-emerald-400"
+                : item.delta7 < -0.01
+                  ? "text-rose-600 dark:text-rose-400"
+                  : "text-slate-600 dark:text-slate-400"
+            )}
+          >
+            <span className="text-base">
+              {item.delta7 > 0.01 ? "↗" : item.delta7 < -0.01 ? "↘" : "→"}
+            </span>
+            <span>
+              {item.delta7 > 0 ? "+" : ""}
+              {(item.delta7 * 100).toFixed(1)}%
+            </span>
+          </div>
+          <div className="mt-0.5 flex items-center justify-between">
+            <span className="text-xs text-slate-400 dark:text-slate-500">趨勢分析</span>
+            <span className="text-xs font-medium text-brand-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-brand-400">
+              查看 →
+            </span>
+          </div>
+        </div>
+      </div>
     </a>
   );
 }
