@@ -128,5 +128,6 @@ None. This is purely a visual/CSS update with no API or functional changes.
 - [x] No console errors or warnings
 - [x] Design documentation included
 - [x] Commit messages follow convention
+- [ ] SEO 檢查：確認 `NEXT_PUBLIC_SITE_URL`、metadata、OG 圖、sitemap 與 robots.txt 皆已更新
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

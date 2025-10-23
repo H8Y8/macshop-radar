@@ -198,6 +198,25 @@
   - 新增 API 效能指標收集（回應時間、錯誤率）
   - _需求：4.5, 8.5_
 
+- [ ] 35. 建立全站 metadata 與社群分享設定
+  - [ ] 35a. 與產品/營運確認正式網域，敲定 `NEXT_PUBLIC_SITE_URL`（預期 `https://{production-domain}`）並回寫決議
+  - [x] 35b. 在 `apps/web/src/app/layout.tsx` 補齊 `metadataBase`、`alternates`、`openGraph`、`twitter`、`robots`，統一使用 `process.env.NEXT_PUBLIC_SITE_URL`
+  - [x] 35c. 建立共用 OG 圖片資源或 `app/api/og` 生成器，確保首頁與動態頁面擁有預設分享圖與摘要
+  - [x] 35d. 更新 `/models/[key]` 的 `generateMetadata`，處理 canonical、`openGraph`、`twitter` 屬性及查詢參數正規化
+  - [x] 35e. 同步 `.env.example`、`DEPLOYMENT.md`、PR checklist，記錄 `NEXT_PUBLIC_SITE_URL` 與分享圖規格
+  - [ ] 35f. 驗證流程：本地 `pnpm lint`、`pnpm test`、`pnpm dev` 檢視 `<head>`；以 Lighthouse Desktop/Mobile、Open Graph Debugger 驗證標籤（lint 目前因既有 `<a>` 錯誤未通過，待後續調整）
+  - _需求：5.3_
+
+- [ ] 36. 實作 robots 與 sitemap 配置
+  - [x] 36a. 規劃 robots 規則：允許 `/`, `/models`, `/models/*`，封鎖 `/api/`、`/uiverse-demo` 等內部路徑，並列出 sitemap URL
+  - [x] 36b. 實作 `apps/web/src/app/robots.ts`（或靜態 `robots.txt`），依 `NEXT_PUBLIC_SITE_URL` 動態輸出內容
+  - [x] 36c. 實作 `apps/web/src/app/sitemap.ts`，使用資料查詢列舉 `/`、`/models`、熱門 `normalizedKey` 頁面並設定 `lastModified`、`changeFrequency`、`priority`
+  - [ ] 36d. 若存在靜態頁（如未來 `/guides`），建立擴充點並撰寫測試資料來源
+  - [ ] 36e. 驗證流程：本地檢視 `http://localhost:3000/robots.txt`、`/sitemap.xml`，通過 `pnpm lint`、`pnpm test`，預備部署時以 Google Search Console 測試工具驗證
+  - [x] 36f. 更新 `DEPLOYMENT.md` 與 PR checklist，納入 sitemap 提交與 Search Console 稽核步驟
+  - [x] 36g. 規劃 JSON-LD 與 FAQ 內容：為首頁與型號頁新增 Product/AggregateOffer/Breadcrumb 結構化資料，評估新增 FAQ/指南頁面並納入 sitemap 擴充點
+  - _需求：5.3_
+
 ## 未完成任務（重新排序，按優先級執行）
 
 ### 階段一：數據質量改進（最高優先級）

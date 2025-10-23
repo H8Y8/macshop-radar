@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
+import { formatPrice } from '@/lib/formatters';
 
 /**
  * Props for SimplePriceOverview component
@@ -81,19 +82,12 @@ export default function SimplePriceOverview({
     expensiveWidth = ((max - expensiveMin) / priceRange) * 100;
   }
 
-  // Format currency
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('zh-TW', {
-      style: 'decimal',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(price);
-  };
+  // formatPrice is now imported from @/lib/formatters
 
   return (
     <div className="space-y-6">
       {/* Main Price Card */}
-      <div className="rounded-lg border border-white/5 bg-gradient-to-br from-slate-900 to-slate-950 p-6">
+      <div className="rounded-lg border border-white/5 bg-slate-950 p-6">
         <div className="text-center space-y-2">
           <div className="text-sm text-slate-400">建議成交價</div>
           <div className="text-5xl font-bold text-white">
@@ -172,7 +166,7 @@ export default function SimplePriceOverview({
         {/* Price Cards Grid */}
         <div className="grid grid-cols-3 gap-3">
           {/* Good Deal Card */}
-          <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-4 text-center">
+          <div className="rounded-md bg-emerald-500/10 border border-emerald-500/20 p-4 text-center">
             <div className="text-xs text-emerald-400 mb-1">便宜價</div>
             <div className="text-sm font-semibold text-emerald-300">
               ≤ ${formatPrice(goodDealMax)}
@@ -180,7 +174,7 @@ export default function SimplePriceOverview({
           </div>
 
           {/* Fair Price Card */}
-          <div className="rounded-2xl bg-blue-500/10 border border-blue-500/20 p-4 text-center">
+          <div className="rounded-md bg-blue-500/10 border border-blue-500/20 p-4 text-center">
             <div className="text-xs text-blue-400 mb-1">合理價</div>
             <div className="text-sm font-semibold text-blue-300">
               ${formatPrice(fairPriceMin)}-{formatPrice(fairPriceMax)}
@@ -188,7 +182,7 @@ export default function SimplePriceOverview({
           </div>
 
           {/* Expensive Card */}
-          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/20 p-4 text-center">
+          <div className="rounded-md bg-rose-500/10 border border-rose-500/20 p-4 text-center">
             <div className="text-xs text-rose-400 mb-1">偏高價</div>
             <div className="text-sm font-semibold text-rose-300">
               ≥ ${formatPrice(expensiveMin)}
@@ -197,7 +191,7 @@ export default function SimplePriceOverview({
         </div>
 
         {/* Helpful tip */}
-        <div className="rounded-2xl bg-slate-800/50 border border-slate-700/50 p-4 flex items-start gap-3">
+        <div className="rounded-md bg-slate-800/50 border border-slate-700/50 p-4 flex items-start gap-3">
           <div className="flex-shrink-0 w-6 h-6 rounded-full bg-blue-500/20 flex items-center justify-center">
             <svg className="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />

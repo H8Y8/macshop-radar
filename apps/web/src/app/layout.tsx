@@ -2,9 +2,53 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+const siteOrigin = siteUrl.replace(/\/$/, "");
+const defaultTitle = "MacShop Radar";
+const defaultDescription = "追蹤 PTT MacShop 行情動態與熱門型號趨勢";
+
 export const metadata: Metadata = {
-  title: "MacShop Radar",
-  description: "追蹤 PTT MacShop 行情動態與熱門型號趨勢",
+  metadataBase: new URL(siteOrigin),
+  title: {
+    default: defaultTitle,
+    template: "%s | MacShop Radar"
+  },
+  description: defaultDescription,
+  alternates: {
+    canonical: "/"
+  },
+  openGraph: {
+    type: "website",
+    locale: "zh_Hant-TW",
+    url: siteOrigin,
+    siteName: defaultTitle,
+    title: defaultTitle,
+    description: defaultDescription,
+    images: [
+      {
+        url: `${siteOrigin}/api/og?title=${encodeURIComponent(defaultTitle)}`,
+        width: 1200,
+        height: 630,
+        alt: "MacShop Radar"
+      }
+    ]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: defaultTitle,
+    description: defaultDescription,
+    images: [`${siteOrigin}/api/og?title=${encodeURIComponent(defaultTitle)}`]
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      noimageindex: false,
+      "max-image-preview": "large"
+    }
+  },
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#020617" }

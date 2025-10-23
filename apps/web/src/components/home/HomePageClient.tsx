@@ -1,6 +1,6 @@
 'use client';
 
-import clsx from "clsx";
+import Link from "next/link";
 import type { ListingPreview } from "@/types/listings";
 import type { PopularModelByModelSummary } from "@/types/stats";
 import { ClientWrapper } from "./ClientWrapper";
@@ -67,18 +67,18 @@ function Header() {
           </div>
         </div>
         <nav className="flex items-center gap-2 text-sm">
-          <a
+          <Link
             className="rounded border border-slate-300 bg-slate-100 px-3 py-1.5 text-slate-700 transition-all hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-200 dark:hover:border-brand-500/50 dark:hover:bg-slate-800"
             href="/"
           >
             首頁
-          </a>
-          <a
+          </Link>
+          <Link
             className="rounded border border-slate-200 px-3 py-1.5 text-slate-600 transition-all hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200"
-            href="#trending"
+            href="/models"
           >
-            熱門型號
-          </a>
+            所有型號
+          </Link>
           <ThemeToggle />
         </nav>
       </div>
@@ -100,7 +100,7 @@ function Hero({ heroStats }: { heroStats: HeroStat[] }) {
             <span className="text-xs font-medium uppercase tracking-wider text-brand-600 dark:text-brand-300">即時更新中</span>
           </div>
 
-          <h1 className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-700 bg-clip-text text-3xl font-bold leading-tight text-transparent sm:text-4xl md:text-5xl dark:from-white dark:via-white dark:to-slate-300">
+          <h1 className="text-3xl font-bold leading-tight text-slate-900 sm:text-4xl md:text-5xl dark:text-white">
             掌握 Apple 產品最新行情走勢
           </h1>
 
@@ -135,22 +135,22 @@ function TrendingGrid({ popularModels }: { popularModels: PopularModelByModelSum
           <h2 id="trending-heading" className="text-xl font-semibold text-slate-900 dark:text-white">
             🔥 熱門型號觀測
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">依 14 天交易量排序，顯示所有容量價格區間</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">依 14 天交易量排序，顯示平均售價</p>
         </div>
-        <a
+        <Link
           className="group flex items-center gap-1 text-sm font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
-          href="#trending"
+          href="/models"
         >
           查看全部
           <svg
-            className="h-4 w-4"
+            className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
             fill="none"
             viewBox="0 0 24 24"
             stroke="currentColor"
           >
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
           </svg>
-        </a>
+        </Link>
       </div>
       <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
         {popularModels.map((item, index) => (
@@ -166,85 +166,53 @@ function ModelCard({ item, index }: { item: PopularModelByModelSummary; index: n
   const modelLink = `/models/${encodeURIComponent(item.primaryKey)}`;
 
   return (
-    <a
+    <Link
       href={modelLink}
-      className="group block overflow-hidden rounded-lg border-2 border-slate-200 bg-white shadow-md transition-all hover:border-brand-500 hover:shadow-lg dark:border-slate-700 dark:bg-slate-950 dark:hover:border-brand-500"
-      style={{ animationDelay: `${index * 50}ms` }}
+      className="group block rounded-lg border border-slate-200 bg-white transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:border-slate-700 dark:hover:bg-slate-900"
     >
-      {/* Trending indicator for top 3 */}
-      {index < 3 && (
-        <div className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-xs font-bold text-white shadow-lg ring-2 ring-white dark:ring-slate-950">
-          {index + 1}
-        </div>
-      )}
-
-      {/* Header with title and metadata */}
-      <div className="border-b-2 border-slate-200 bg-slate-50/50 p-4 transition-colors group-hover:bg-slate-100/70 dark:border-slate-700 dark:bg-slate-900/30 dark:group-hover:bg-slate-800/40">
-        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-400">
-          {item.displayName}
-        </h3>
-        <div className="mt-2 flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <span className="flex items-center gap-1">
-            <span>{item.capacityCount} 種容量</span>
-          </span>
-          <span>·</span>
-          <span className="flex items-center gap-1">
-            <span>{item.totalSampleSize} 筆交易</span>
-          </span>
-        </div>
-      </div>
-
-      {/* Data Grid with gap-px */}
-      <div className="grid grid-cols-2 gap-px bg-slate-300 dark:bg-slate-700">
-        {/* Price Range */}
-        <div className="bg-white p-3 dark:bg-slate-950">
-          <div className="text-xs text-slate-500 dark:text-slate-400">價格區間</div>
-          <div className="mt-1 flex items-baseline gap-1 text-lg font-bold text-slate-900 dark:text-white">
-            <span>${formatCurrency(item.minPrice)}</span>
-            <span className="text-xs text-slate-400">-</span>
-            <span>${formatCurrency(item.maxPrice)}</span>
-          </div>
-          <div className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-            平均 ${formatCurrency(item.avgMedian)}
-          </div>
-        </div>
-
-        {/* 7-day Change */}
-        <div className="bg-white p-3 dark:bg-slate-950">
-          <div className="text-xs text-slate-500 dark:text-slate-400">7日變化</div>
-          {Math.abs(item.delta7) < 0.001 ? (
-            <div className="mt-1 flex flex-col gap-0.5">
-              <span className="text-lg font-bold text-slate-400 dark:text-slate-500">--</span>
-              <span className="text-xs text-slate-400 dark:text-slate-500">數據累積中</span>
-            </div>
-          ) : (
-            <div
-              className={clsx(
-                "mt-1 flex items-baseline gap-1 text-lg font-bold",
-                item.delta7 > 0.01
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : item.delta7 < -0.01
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-slate-600 dark:text-slate-400"
-              )}
-            >
-              <span className="text-base">
-                {item.delta7 > 0.01 ? "↗" : item.delta7 < -0.01 ? "↘" : "→"}
-              </span>
-              <span>
-                {item.delta7 > 0 ? "+" : ""}
-                {(item.delta7 * 100).toFixed(1)}%
-              </span>
+      {/* Header: 型號名稱和排名徽章 */}
+      <div className="flex items-start justify-between border-b border-slate-100 p-4 dark:border-slate-900">
+        <div className="flex items-center gap-3">
+          {/* 排名徽章 - 簡化設計 */}
+          {index < 3 && (
+            <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded bg-brand-500 text-xs font-bold text-white">
+              {index + 1}
             </div>
           )}
-          <div className="mt-0.5 flex items-center justify-between">
-            <span className="text-xs text-slate-400 dark:text-slate-500">趨勢分析</span>
-            <span className="text-xs font-medium text-brand-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-brand-400">
-              查看 →
-            </span>
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              {item.displayName}
+            </h3>
+            <div className="mt-1 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>{item.capacityCount} 容量</span>
+              <span>·</span>
+              <span>{item.totalSampleSize} 筆</span>
+            </div>
           </div>
         </div>
       </div>
-    </a>
+
+      {/* 價格資訊 - 表格式布局 (gap-px 技巧) */}
+      <div className="grid grid-cols-3 gap-px overflow-hidden rounded-b-lg bg-slate-100 dark:bg-slate-900">
+        <div className="bg-white p-3 text-center dark:bg-slate-950">
+          <div className="text-xs text-slate-500 dark:text-slate-400">最低價</div>
+          <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+            ${formatCurrency(item.minPrice)}
+          </div>
+        </div>
+        <div className="bg-white p-3 text-center dark:bg-slate-950">
+          <div className="text-xs text-slate-500 dark:text-slate-400">中位數</div>
+          <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+            ${formatCurrency(item.avgMedian)}
+          </div>
+        </div>
+        <div className="bg-white p-3 text-center dark:bg-slate-950">
+          <div className="text-xs text-slate-500 dark:text-slate-400">最高價</div>
+          <div className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+            ${formatCurrency(item.maxPrice)}
+          </div>
+        </div>
+      </div>
+    </Link>
   );
 }

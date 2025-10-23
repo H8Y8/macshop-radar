@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, memo } from 'react';
 import {
   LineChart,
   Line,
@@ -17,11 +17,10 @@ import {
   axisStyle,
   gridStyle,
   animationDuration,
-  formatPrice,
-  formatDate,
   getResponsiveHeight,
   getResponsiveMargin,
 } from '../charts/chartConfig';
+import { formatPrice, formatDate } from '@/lib/formatters';
 
 /**
  * Single data point in the trend series
@@ -65,9 +64,9 @@ export interface SimpleTrendChartProps {
 type TrendDirection = 'rising' | 'falling' | 'stable';
 
 /**
- * Custom tooltip component
+ * Custom tooltip component (memoized for performance)
  */
-const CustomTooltip = ({ active, payload, label }: any) => {
+const CustomTooltip = memo(function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -91,7 +90,35 @@ const CustomTooltip = ({ active, payload, label }: any) => {
       </div>
     </div>
   );
-};
+});
+
+// Trend indicator configuration (extracted as constant for better performance)
+const TREND_CONFIG = {
+  rising: {
+    icon: '↗',
+    color: 'text-rose-400',
+    bg: 'bg-rose-500/10',
+    border: 'border-rose-500/20',
+    label: '價格上漲',
+    description: '最近價格呈上升趨勢',
+  },
+  falling: {
+    icon: '↘',
+    color: 'text-emerald-400',
+    bg: 'bg-emerald-500/10',
+    border: 'border-emerald-500/20',
+    label: '價格下跌',
+    description: '最近價格呈下降趨勢',
+  },
+  stable: {
+    icon: '→',
+    color: 'text-blue-400',
+    bg: 'bg-blue-500/10',
+    border: 'border-blue-500/20',
+    label: '價格穩定',
+    description: '最近價格波動不大',
+  },
+} as const;
 
 /**
  * SimpleTrendChart Component
@@ -206,40 +233,13 @@ export default function SimpleTrendChart({
     return Math.floor(data.length / 12);
   };
 
-  // Trend indicator config
-  const trendConfig = {
-    rising: {
-      icon: '↗',
-      color: 'text-rose-400',
-      bg: 'bg-rose-500/10',
-      border: 'border-rose-500/20',
-      label: '價格上漲',
-      description: '最近價格呈上升趨勢',
-    },
-    falling: {
-      icon: '↘',
-      color: 'text-emerald-400',
-      bg: 'bg-emerald-500/10',
-      border: 'border-emerald-500/20',
-      label: '價格下跌',
-      description: '最近價格呈下降趨勢',
-    },
-    stable: {
-      icon: '→',
-      color: 'text-blue-400',
-      bg: 'bg-blue-500/10',
-      border: 'border-blue-500/20',
-      label: '價格穩定',
-      description: '最近價格波動不大',
-    },
-  };
-
-  const currentTrend = trendConfig[trendAnalysis.direction];
+  // Use the extracted TREND_CONFIG constant
+  const currentTrend = TREND_CONFIG[trendAnalysis.direction];
 
   return (
     <div className="space-y-4">
       {/* Trend Summary Card */}
-      <div className={`rounded-2xl ${currentTrend.bg} border ${currentTrend.border} p-4`}>
+      <div className={`rounded-md ${currentTrend.bg} border ${currentTrend.border} p-4`}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className={`text-3xl ${currentTrend.color}`}>

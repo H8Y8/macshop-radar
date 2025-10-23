@@ -50,7 +50,7 @@ export const CapacitySelector = memo(function CapacitySelector({
               onClick={() => onSelect(variant.normalizedKey)}
               disabled={!hasData}
               className={clsx(
-                "group relative flex flex-col items-center gap-2 rounded-2xl border p-4 transition-all duration-200",
+                "group relative flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950",
                 isSelected && hasData && [
                   "border-brand-500 bg-brand-500/10 shadow-sm",

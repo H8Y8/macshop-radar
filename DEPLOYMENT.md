@@ -52,6 +52,12 @@
 - `SUPABASE_URL`：自動注入
 - `SUPABASE_SERVICE_ROLE_KEY`：自動注入
 
+### 前端環境變數
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SITE_URL`（本地預設 `http://localhost:3000`，正式網域與 Vercel 佈署完成後需更新為實際網址，並再次提交 sitemap 至 Google Search Console）
+
 無需手動設定 secrets。
 
 ---

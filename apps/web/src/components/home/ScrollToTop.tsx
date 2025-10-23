@@ -32,7 +32,7 @@ export function ScrollToTop() {
   return (
     <button
       onClick={scrollToTop}
-      className={`fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-lg border border-slate-300 bg-white/90 shadow-sm backdrop-blur-xl transition-colors hover:border-brand-500/50 hover:bg-white dark:border-white/10 dark:bg-slate-900/80 dark:hover:bg-slate-900 ${
+      className={`fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-lg border border-slate-300 bg-white shadow-sm transition-colors hover:border-brand-500/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:hover:bg-slate-900 ${
         isVisible ? 'translate-y-0 opacity-100' : 'translate-y-16 opacity-0 pointer-events-none'
       }`}
       aria-label="返回頂部"

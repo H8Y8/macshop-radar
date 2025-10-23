@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Category, TradeType } from "@/types/enums";
+import { formatCapacity } from "@/lib/formatters";
 
 export interface FilterState {
   category?: Category;
@@ -16,27 +17,28 @@ interface FilterPanelProps {
   onFilterChange?: (filters: FilterState) => void;
 }
 
-const CATEGORIES: { value: Category; label: string }[] = [
+// Static filter options - extracted to constants for better performance
+const CATEGORIES: ReadonlyArray<{ value: Category; label: string }> = [
   { value: "iphone", label: "iPhone" },
   { value: "ipad", label: "iPad" },
   { value: "mac", label: "Mac" },
   { value: "watch", label: "Watch" },
   { value: "airpods", label: "AirPods" }
-];
+] as const;
 
-const CAPACITIES = [128, 256, 512, 1024, 2048];
+const CAPACITIES: ReadonlyArray<number> = [128, 256, 512, 1024, 2048] as const;
 
-const TRADE_TYPES: { value: NonNullable<TradeType>; label: string }[] = [
+const TRADE_TYPES: ReadonlyArray<{ value: NonNullable<TradeType>; label: string }> = [
   { value: "face_to_face", label: "面交" },
   { value: "shipping", label: "郵寄" },
   { value: "both", label: "皆可" }
-];
+] as const;
 
-const TIMEFRAMES: { value: number; label: string }[] = [
+const TIMEFRAMES: ReadonlyArray<{ value: number; label: string }> = [
   { value: 72, label: "72 小時" },
   { value: 168, label: "7 天" },
   { value: 336, label: "14 天" }
-];
+] as const;
 
 export function FilterPanel({ onFilterChange }: FilterPanelProps) {
   const router = useRouter();
@@ -161,7 +163,8 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.category || ""}
           onChange={(e) => updateFilters({ category: e.target.value as Category || undefined })}
-          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          aria-label="產品類別"
         >
           <option value="">類別：全部</option>
           {CATEGORIES.map((cat) => (
@@ -177,19 +180,21 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
           value={currentFilters.model || ""}
           onChange={(e) => updateFilters({ model: e.target.value })}
           placeholder="型號關鍵字"
-          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200 dark:placeholder:text-slate-500"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 transition placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:placeholder:text-slate-500"
+          aria-label="型號搜尋"
         />
 
         {/* Capacity filter */}
         <select
           value={currentFilters.capacity || ""}
           onChange={(e) => updateFilters({ capacity: e.target.value ? parseInt(e.target.value, 10) : undefined })}
-          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          aria-label="容量選擇"
         >
           <option value="">容量：全部</option>
           {CAPACITIES.map((cap) => (
             <option key={cap} value={cap}>
-              {cap >= 1024 ? `${cap / 1024}TB` : `${cap}GB`}
+              {formatCapacity(cap)}
             </option>
           ))}
         </select>
@@ -198,7 +203,8 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.tradeType || ""}
           onChange={(e) => updateFilters({ tradeType: e.target.value as TradeType || undefined })}
-          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          aria-label="交易方式"
         >
           <option value="">交易方式：全部</option>
           {TRADE_TYPES.map((type) => (
@@ -212,7 +218,8 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
         <select
           value={currentFilters.timeframeHours || 72}
           onChange={(e) => updateFilters({ timeframeHours: parseInt(e.target.value, 10) })}
-          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 backdrop-blur-sm transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-200"
+          className="rounded border border-slate-300 bg-white px-4 py-2.5 text-slate-700 transition focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+          aria-label="時間範圍"
         >
           {TIMEFRAMES.map((tf) => (
             <option key={tf.value} value={tf.value}>
@@ -239,7 +246,7 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
           )}
           {currentFilters.capacity && (
             <FilterBadge
-              label={`容量: ${currentFilters.capacity >= 1024 ? `${currentFilters.capacity / 1024}TB` : `${currentFilters.capacity}GB`}`}
+              label={`容量: ${formatCapacity(currentFilters.capacity)}`}
               onRemove={() => updateFilters({ capacity: undefined })}
             />
           )}
@@ -261,7 +268,14 @@ export function FilterPanel({ onFilterChange }: FilterPanelProps) {
   );
 }
 
-function FilterBadge({ label, onRemove }: { label: string; onRemove: () => void }) {
+// Memoized FilterBadge component to prevent unnecessary re-renders
+const FilterBadge = memo(function FilterBadge({
+  label,
+  onRemove
+}: {
+  label: string;
+  onRemove: () => void;
+}) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-xs text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
       {label}
@@ -269,10 +283,10 @@ function FilterBadge({ label, onRemove }: { label: string; onRemove: () => void 
         type="button"
         onClick={onRemove}
         className="transition hover:text-brand-900 dark:hover:text-brand-100"
-        aria-label={`移除 ${label}`}
+        aria-label={`移除篩選條件：${label}`}
       >
         ×
       </button>
     </span>
   );
-}
+});

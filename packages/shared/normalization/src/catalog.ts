@@ -312,6 +312,14 @@ function generateAliases(entry: CatalogProduct): Set<string> {
       aliases.add("iphone se");
       aliases.add("iphonese");
     }
+
+    // Handle Air variant
+    if (productLower.includes("air")) {
+      aliases.add("iphone air");
+      aliases.add("iphoneair");
+      aliases.add("iair");
+      aliases.add("i air");
+    }
   } else if (entry.category === "airpods") {
     const genMatch = productLower.match(/\((\d+)(?:st|nd|rd|th)\s+generation/);
     if (genMatch) {
